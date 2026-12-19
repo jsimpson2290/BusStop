@@ -1,0 +1,97 @@
+/* A full-screen illustrated choice screen for pre-readers. */
+#book{z-index:11;padding:0;align-items:stretch;background:#f2e5c8;overflow:hidden;}
+#book [hidden]{display:none!important}
+.home-shell{width:100%;height:100%;position:relative;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;padding:clamp(12px,2.6vw,35px) clamp(14px,4vw,60px) max(12px,env(safe-area-inset-bottom));background-color:#f4e4c3;background-image:radial-gradient(ellipse at 15% 0%,#fff6dbb8,transparent 50%),repeating-linear-gradient(108deg,#795b2b06 0px,#795b2b06 1px,transparent 1px,transparent 6px),radial-gradient(ellipse at 85% 95%,#d9bf8a80,transparent 56%);}
+.home-header{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:18px;width:min(1200px,100%);margin:0 auto 15px;flex-shrink:0}
+.home-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.home-brand canvas{width:clamp(78px,11.5vw,132px);height:auto;flex-shrink:0;filter:drop-shadow(2px 4px 0 #9d815f38);transform:rotate(-7deg)}
+.home-brand h2{font-size:clamp(26px,4vw,52px);line-height:.95;letter-spacing:-1.8px;margin:0;color:#55432d;outline:none;font-weight:1000;text-shadow:1px 2px #fff7de}
+.home-brand h2 span{color:#b96c2a;display:inline-block;transform:rotate(-1.5deg)}
+.home-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.home-tool,.sticker-total{border:2px solid #9b8157;background:#fff4d7;border-radius:13px;box-shadow:2px 4px #b69a6c;display:flex;align-items:center;justify-content:center;gap:5px;font-weight:900;color:#6d5434;touch-action:manipulation}
+.home-tool{min-width:52px;min-height:52px;font-size:24px;padding:6px 10px}
+.home-tool:active{transform:translateY(3px);box-shadow:0 1px #b69a6c}
+.home-tool[aria-pressed="false"]{background:#e0d6be;color:#8c7863}
+.settings-toggle{flex-direction:column;gap:0;font-size:26px;line-height:1;padding:6px 11px}
+.settings-toggle small{font-size:11px;font-weight:800}
+.sticker-total{height:44px;font-size:17px;padding:0 10px;background:#fadc91;color:#946524;white-space:nowrap;transform:rotate(3deg)}
+.home-content{width:100%;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:7px 7px 18px;}
+.level-grid{max-width:1160px;position:relative;isolation:isolate;margin:0 auto;display:grid;gap:18px;align-items:stretch;justify-content:center;align-content:center;min-height:100%}
+#trailRoad{position:absolute;z-index:-1;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+.level-card{--accent:#c58934;--card:#fdf5db;position:relative;width:100%;min-width:0;display:flex;flex-direction:column;text-align:left;border:2px solid #9f855f;border-radius:11px;padding:7px;background:var(--card);box-shadow:0 5px #b99c6e,3px 9px 12px #775b3b26;touch-action:pan-y;overflow:visible;transition:transform .15s,box-shadow .15s;isolation:isolate}
+.level-card:nth-of-type(2){--accent:#c56950;--card:#fce6c9}
+.level-card:nth-of-type(3){--accent:#5e8b65;--card:#e6edc9}
+.level-card:nth-of-type(4){--accent:#638e9b;--card:#e5edef}
+.level-card:nth-of-type(5){--accent:#7198b1;--card:#eff5f5}
+.level-card:nth-of-type(6){--accent:#c2789e;--card:#f5e1ed}
+.level-card:hover{transform:translateY(-3px);box-shadow:0 8px #b99c6e,3px 11px 13px #775b3b26}
+.level-card:active{transform:translateY(3px);box-shadow:0 2px #b99c6e}
+.map-preview{position:relative;display:block;width:100%;flex-shrink:0;overflow:hidden;border:1.5px solid #857c61;border-radius:5px;aspect-ratio:1.68;background:#d4d8a8;box-shadow:inset 0 0 0 2px #fff6d7}
+.map-preview .level-map{display:block;width:100%;height:100%;object-fit:contain}
+.card-footer{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:4px;min-height:44px;padding:0 4px}
+.card-title{min-width:0;display:flex;align-items:center;gap:7px}
+.card-title .landmark{width:52px;height:47px;object-fit:contain;flex-shrink:0;filter:drop-shadow(1px 2px 0 #6b604a38);transform:rotate(-4deg)}
+.card-title h3{font-size:clamp(14px,1.65vw,21px);line-height:1.02;letter-spacing:-.45px;margin:0;color:#514534}
+.play-stamp{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:50%;border:2px solid #936b35;background:#f7c64d;color:#694721;box-shadow:0 3px #b78a41;font-size:21px;font-weight:bold;padding-left:2px}
+.level-card .earned{position:absolute;top:1px;right:1px;z-index:2;display:grid;place-items:center;width:44px;height:44px;border:3px double #9e7434;border-radius:50%;background:#ffe293;color:#a4691c;box-shadow:1px 3px 0 #8b6c4a85;transform:rotate(10deg);font-size:27px;text-shadow:1px 1px #fef7d0}
+.level-card.last-completed{outline:4px solid #e5b34e;outline-offset:3px}
+.home-resume{margin:0 auto;flex-shrink:0;display:flex;gap:9px;align-items:center;background:#f9ce65;border:2px solid #94733e;border-radius:12px;min-height:46px;padding:8px 18px;box-shadow:0 4px #bb9957;font-weight:900;touch-action:manipulation;}
+.home-resume span{font-size:22px}
+.home-settings{position:absolute;z-index:8;top:clamp(78px,12vw,130px);right:clamp(10px,4vw,60px);width:min(370px,calc(100% - 20px));border:2px solid #a5895c;border-radius:13px;padding:13px;background:#fff4dc;box-shadow:3px 6px #b59a71,0 10px 30px #56493448;touch-action:pan-y}
+.settings-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;margin-bottom:7px}
+.settings-close{border:0;background:transparent;font-size:30px;line-height:1;min-width:42px;min-height:38px;touch-action:manipulation}
+.mode-toggle{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;font-weight:800;touch-action:manipulation}
+.mode-toggle input{width:24px;height:24px;accent-color:#67a17a}
+/* A winding crayon road leads between six cut-out map islands. */
+[data-layout="trail"]{background-color:#c6d5a4;background-image:radial-gradient(ellipse at 15% 0%,#f5efd4b5,transparent 55%),repeating-linear-gradient(120deg,#586e3f08 0 1px,transparent 1px 7px),radial-gradient(ellipse at 90% 100%,#85ab7a60,transparent 60%)}
+[data-layout="trail"] .level-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1130px;gap:36px 28px;padding:16px 26px}
+[data-layout="trail"] #trailRoad{display:block}
+[data-layout="trail"] .level-card{grid-column:span 2;border-radius:26px 22px 30px 20px;padding:8px;border:3px solid #f8ebce;box-shadow:0 5px #8fa770,3px 9px 10px #54674740}
+[data-layout="trail"] .level-card:nth-of-type(2){rotate:2deg}
+[data-layout="trail"] .level-card:nth-of-type(4){rotate:-2deg}
+[data-layout="trail"] .map-preview{border-radius:19px 16px 21px 14px}
+[data-layout="trail"] .card-footer{padding:0 6px}
+[data-layout="trail"] .card-title .landmark{width:56px;height:51px}
+[data-layout="trail"] .level-card .earned{top:-9px;right:-5px}
+@media(min-width:760px) and (max-height:720px){
+ .home-shell{padding-top:12px}.home-header{margin-bottom:7px}.home-brand canvas{width:95px}.home-brand h2{font-size:36px}
+ [data-layout="trail"] .level-grid{max-width:950px;gap:25px}
+ .map-preview{aspect-ratio:1.95}
+ .card-footer{min-height:39px}.card-title .landmark{width:44px;height:40px}
+}
+@media(max-width:760px){
+ .home-shell{padding:15px 10px max(10px,env(safe-area-inset-bottom))}.home-header{gap:7px;margin-bottom:10px}.home-brand{gap:5px}.home-brand canvas{width:72px}
+ .home-brand h2{font-size:clamp(25px,5.7vw,37px);letter-spacing:-1.2px}
+ .home-actions{gap:6px}.home-tool{min-width:43px;min-height:43px;font-size:22px;padding:6px}.settings-toggle small{font-size:9px}
+ .sticker-total{font-size:13px;padding:0 6px;height:34px}
+ .home-content{padding:5px 5px 12px}
+ .level-grid{gap:12px}.level-card{padding:5px}.card-footer{padding:0 2px;min-height:38px}.card-title{gap:3px}.card-title .landmark{width:39px;height:37px}.card-title h3{font-size:14px;letter-spacing:-.4px}.play-stamp{width:34px;height:34px;font-size:17px}
+ .level-card .earned{width:35px;height:35px;font-size:20px}
+ [data-layout="trail"] .level-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:540px;gap:21px 13px;padding:5px;align-content:start}
+ [data-layout="trail"] .level-card,[data-layout="trail"] .level-card:nth-of-type(4){grid-column:auto}
+ [data-layout="trail"] .level-card:nth-of-type(3){grid-column:2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(4){grid-column:1;grid-row:2}
+ [data-layout="trail"] .level-card{padding:5px;border-width:2px;border-radius:20px;rotate:0deg}
+ [data-layout="trail"] .map-preview{border-radius:13px}
+ [data-layout="trail"] .card-footer{padding:0 2px}.card-title .landmark,[data-layout="trail"] .card-title .landmark{width:37px;height:37px}
+}
+@media(max-width:420px){
+ .home-brand canvas{width:55px}.home-brand h2{font-size:24px}.home-header{gap:4px}.home-actions{gap:5px}.home-tool{min-width:39px;min-height:41px}.sticker-total{font-size:12px;padding:0 5px}.settings-toggle small{font-size:9px}
+ .card-title .landmark{width:34px;height:34px}.card-title h3{font-size:13px}.play-stamp{width:32px;height:32px}
+}
+@media(max-width:350px){.home-brand canvas{display:none}.home-brand h2{font-size:22px}}
+@media(max-height:480px) and (orientation:landscape){
+ .home-shell{padding:8px 13px}.home-header{margin-bottom:4px}.home-brand canvas{width:58px}.home-brand h2{font-size:26px}
+ .home-content{padding:4px 5px 10px}
+[data-layout="trail"] .level-grid{grid-template-columns:repeat(6,minmax(0,1fr));align-content:center;gap:9px;padding:5px;max-width:none}
+[data-layout="trail"] .level-card,[data-layout="trail"] .level-card:nth-of-type(3),[data-layout="trail"] .level-card:nth-of-type(4){grid-column:auto;grid-row:auto}
+[data-layout="trail"] .level-card:last-of-type{grid-column:auto;width:100%}
+ .card-title h3{font-size:13px}.card-title .landmark,[data-layout="trail"] .card-title .landmark{width:33px;height:37px}.play-stamp{width:29px;height:29px;font-size:15px}.card-footer{min-height:38px}
+ .home-settings{top:12px;right:12px;max-height:calc(100% - 24px);overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){.level-card{transition:none}}
+@media(min-width:761px) and (min-height:481px){
+ [data-layout="trail"] .level-card:nth-of-type(4){grid-column:5/span 2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(5){grid-column:3/span 2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(6){grid-column:1/span 2;grid-row:2}
+}
