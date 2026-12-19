@@ -26,14 +26,31 @@
 #steerHint #driveTip{display:block;font-size:13px;font-weight:700;margin-top:7px;color:#65785c}
 #steerHint small{display:block;font-size:12px;font-weight:500;color:#937d58;margin-top:6px}
 @media(max-width:480px){#steerHint{width:min(260px,calc(100% - 36px));padding:13px 15px;font-size:15px}#steerHint #driveTip{font-size:12px}}
+/* A small, touch-through passenger counter; no title or map heading in the driving HUD. */
+#passengerHud{width:max-content;max-width:min(290px,calc(100% - 240px));padding:11px 13px 9px;pointer-events:none;opacity:.95;transition:opacity .22s ease;transform:rotate(-.4deg)}
+#drivingActions{opacity:1;transition:opacity .22s ease}
+#passengerHud.driving,#drivingActions.driving{opacity:.30}
+#passengerHud .progress{gap:7px 9px}
+#passengerHud .dots{padding-top:5px;max-width:100%;row-gap:8px}
+#passengerHud .dots:empty{display:none}
+#passengerHud #count{white-space:nowrap}
+@media(max-width:700px){#passengerHud{max-width:calc(100% - 160px);padding:9px 9px 7px}#passengerHud .progress{gap:5px 6px}#passengerHud .dots{row-gap:7px}}
+@media(max-height:480px){#passengerHud{max-width:min(225px,calc(100% - 160px));padding:8px 10px 6px}}
+@media(prefers-reduced-motion:reduce){#passengerHud,#drivingActions{transition:none}}
+/* Keep the arrows centered on tablets and larger play areas without changing the compact phone layout. */
+@media (min-width:768px) and (min-height:481px){
+  .bottom{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .bottom .controls{grid-column:2;justify-self:center}
+  .bottom .actions{grid-column:3;justify-self:end}
+}
 </style>
 <link rel="stylesheet" href="home.css?v=9"></head>
 <body><main id="game" aria-label="Paper Town School Bus driving game">
 <canvas id="world" aria-label="Papercraft neighborhood driving map. Swipe or drag to steer the bus."></canvas>
-<section class="hud paper"><div class="eyebrow" id="levelName">Sunny Suburbs</div><h1>Paper Town<br><span class="title-bus">School Bus</span></h1><div class="progress"><div class="dots" id="dots"></div><b id="count">0 / 5 kids</b></div><div class="objective" id="objective">Pick up all five kids, then head to school!</div></section>
+<section class="hud paper" id="passengerHud" aria-label="Passenger progress"><div class="progress"><div class="dots" id="dots"></div><b id="count" aria-live="polite">0 / 5 kids</b></div><div class="sr-only" id="objective">Pick up all five kids, then head to school!</div></section>
 <section class="map-card paper" aria-label="Live minimap"><div class="map-head">TOWN MAP <span>✦ N</span></div><canvas id="map" width="360" height="260"></canvas><div class="legend"><span><i class="swatch"></i>Bus</span><span id="kidsLegend"><i class="swatch pickup"></i><span id="pickupLabel">Kids</span></span><span><i class="swatch school"></i>School</span></div></section>
 <button type="button" class="paper" id="steerHint" aria-label="Dismiss steering instructions" hidden><span class="desktop-only">Drag the map to steer, or use the arrows.</span><span class="mobile-only">Swipe to steer. Hold your finger to drive.</span><span id="driveTip">Follow the blue crayon trail to your next stop!</span><small>Tap to dismiss</small></button><div class="toast paper" id="toast" role="status"></div>
-<div class="bottom"><div class="controls" aria-label="Steering controls"><button class="dir" data-dir="N" aria-label="Drive up">▲</button><button class="dir" data-dir="W" aria-label="Drive left">◀</button><button class="dir" data-dir="S" aria-label="Drive down">▼</button><button class="dir" data-dir="E" aria-label="Drive right">▶</button></div><div class="actions"><button class="action" id="levelsBtn" aria-label="Home – choose an adventure">⌂ Home</button><button class="action" id="sound" aria-label="Toggle sound">♫ On</button><button class="action" id="restart" aria-label="Restart game">↻</button></div></div>
+<div class="bottom"><div class="controls" aria-label="Steering controls"><button class="dir" data-dir="N" aria-label="Drive up">▲</button><button class="dir" data-dir="W" aria-label="Drive left">◀</button><button class="dir" data-dir="S" aria-label="Drive down">▼</button><button class="dir" data-dir="E" aria-label="Drive right">▶</button></div><div class="actions" id="drivingActions"><button class="action" id="levelsBtn" aria-label="Home – choose an adventure">⌂ Home</button><button class="action" id="sound" aria-label="Toggle sound">♫ On</button><button class="action" id="restart" aria-label="Restart game">↻</button></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="winTitle"><div class="paper win"><div class="sticker" id="winSticker">★</div><p class="sticker-name" id="stickerName">Sunshine Driver</p><h2 id="winTitle">You made it!</h2><p id="winMsg">All the kids are safely at school.<br>Super job, bus driver!</p><div class="win-actions"><button class="replay" id="winHome" aria-label="Back to adventures">⌂</button></div></div></div>
 <div class="modal" id="book" role="dialog" aria-modal="true" aria-labelledby="bookTitle">
  <div class="home-shell" id="homeShell" data-layout="trail">
@@ -57,4 +74,4 @@
 </div>
 <audio id="music" src="paper-town-lofi.wav" loop preload="auto"></audio>
 </main>
-<script src="levels.js?v=9"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="game.js?v=9"></script></body></html>
+<script src="levels.js?v=12"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="game.js?v=12"></script></body></html>
