@@ -20,7 +20,7 @@ const FARM_ROADS=[
  ['centerField','S','southJunction',[[848,590],[823,650],[799,700]]]
 ];
 const FARM_STOPS=[['westTop',36,50],['northWest',35,52],['northEast',18,53],['eastMid',-42,4],['southEast',32,-25],['centerField',-46,4]];
-const FARM_LEVEL=LEVELS[1];Object.assign(FARM_LEVEL,{note:'A living farm with hidden treasures, winding lanes and friendly animals',w:2508,h:1411.5,x:[],y:[],roadWidth:82,spawnDir:'W',kids:FARM_STOPS.map((_,i)=>[i,0]),kidOffsets:FARM_STOPS.map(([,x,y])=>[x*FARM_SCALE,y*FARM_SCALE]),stamp:[138,108,260,172]});delete FARM_LEVEL.ring;
+const FARM_LEVEL=LEVELS[1];Object.assign(FARM_LEVEL,{note:'A living farm with hidden treasures, winding dirt lanes and friendly animals',w:2508,h:1411.5,x:[],y:[],roadWidth:82,spawnDir:'W',kids:FARM_STOPS.map((_,i)=>[i,0]),kidOffsets:FARM_STOPS.map(([,x,y])=>[x*FARM_SCALE,y*FARM_SCALE]),stamp:[138,108,260,172]});delete FARM_LEVEL.ring;
 const farmScene=document.getElementById('art-farm'),farmAtlas=document.getElementById('farmAtlas');
 const isFarmPilot=()=>config.theme==='farm';
 function configureFarmGraph(){
@@ -36,7 +36,7 @@ function configureFarmGraph(){
 }
 function drawFarmLand(){
  a.fillStyle='#abd36d';a.fillRect(0,0,W,H);if(nyReady(farmScene)){a.drawImage(farmScene,0,0,W,H);return}
- a.save();a.lineCap='round';a.lineJoin='round';for(const [u,v] of edges){const points=edgePath(u,v).map(p=>[p.x,p.y]);line(a,points,'#e9d3a1',102);line(a,points,'#55555c',82);a.setLineDash([17,18]);line(a,points,'#f8e7b7',3);a.setLineDash([])}a.restore();const q=nodes[school];building(a,q.x,q.y-50,160,85,'#c75d48','#bf7143','school');
+ a.save();a.lineCap='round';a.lineJoin='round';for(const [u,v] of edges){const points=edgePath(u,v).map(p=>[p.x,p.y]);line(a,points,'#aa7d43',100);line(a,points,'#c28e51',88);line(a,points,'#d9ad71',65)}a.restore();const q=nodes[school];building(a,q.x,q.y-50,160,85,'#c75d48','#bf7143','school');
 }
 // Sprite source rectangles in the generated 1448 x 1086 transparent atlas.
 const FARM_RECTS=[[18,78,350,237],[392,57,328,256],[769,52,274,265],[1103,69,323,240],[8,375,353,313],[382,399,340,268],[771,443,263,193],[1091,349,345,339],[28,720,305,344],[360,723,363,322],[747,729,298,328],[1101,718,304,340]];
