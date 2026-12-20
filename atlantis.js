@@ -95,7 +95,7 @@ let atlButtonSignature='';
 function updateAtlantisButtons(){
  const at=state.from==null?state.node:state.to,p=nodes[at];
  const signature=Object.entries(p.adj).map(([d,n])=>d+n).join(':');if(signature===atlButtonSignature)return;atlButtonSignature=signature;
- for(const b of buttons){const d=b.dataset.dir,n=p.adj[d],q=n==null?null:nodes[n];let glyph={N:'▲',S:'▼',W:'◀',E:'▶'}[d],label={N:'Swim up',S:'Swim down',W:'Swim left',E:'Swim right'}[d];
+ for(const b of buttons){const d=b.dataset.dir,n=p.adj[d],q=n==null?null:nodes[n];let glyph={N:'▲',S:'▼',W:'◀',E:'▶'}[d],label=(isAtlantis()?'Swim ':'Drive ')+{N:'up',S:'down',W:'left',E:'right'}[d];
   if(q&&(d==='N'||d==='S')&&Math.abs(q.x-p.x)>Math.abs(q.y-p.y)*.42){glyph=d==='N'?(q.x>p.x?'↗':'↖'):(q.x>p.x?'↘':'↙');label+='-'+(q.x>p.x?'right':'left')}
   b.textContent=glyph;b.setAttribute('aria-label',label);b.classList.toggle('no-lane',n==null);
  }
