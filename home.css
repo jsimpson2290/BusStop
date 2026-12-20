@@ -115,3 +115,20 @@
 @media(max-height:480px) and (orientation:landscape){
  [data-layout="trail"] .level-grid{grid-template-columns:repeat(4,minmax(0,1fr));align-content:start}
 }
+
+/* Eight adventures: two complete rows on large screens, four on phones. */
+.level-card:nth-of-type(8){--accent:#6a935a;--card:#e5edcf}
+@media(min-width:1000px) and (min-height:481px){
+ [data-layout="trail"] .level-card:nth-of-type(5){grid-column:7/span 2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(6){grid-column:5/span 2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(7){grid-column:3/span 2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(8){grid-column:1/span 2;grid-row:2}
+}
+@media(min-width:761px) and (max-width:999px) and (min-height:481px){
+ [data-layout="trail"] .level-card:nth-of-type(7){grid-column:2/span 2;grid-row:3}
+ [data-layout="trail"] .level-card:nth-of-type(8){grid-column:4/span 2;grid-row:3}
+}
+@media(max-width:760px) and (min-height:481px){
+ [data-layout="trail"] .level-card:nth-of-type(7){grid-column:2;grid-row:4;justify-self:stretch;width:100%}
+ [data-layout="trail"] .level-card:nth-of-type(8){grid-column:1;grid-row:4}
+}
