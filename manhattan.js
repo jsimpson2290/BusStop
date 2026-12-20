@@ -62,23 +62,7 @@ function manhattanMiniDistricts(c){
  ellipse(c,765*1.5,85*1.5,113*1.5,38*1.5,'#76b4c2',null);
  ellipse(c,1600*1.5,385*1.5,66*1.5,25*1.5,'#d7cc94','#aba174',2);c.restore();
 }
-function drawManhattanLand(){
- if(nyReady(nyScene)){
-  // Use the finished illustrated scene itself, without replacing its
-  // beautiful paper texture with block geometry. The road graph matches.
-  a.imageSmoothingEnabled=true;a.imageSmoothingQuality='high';
-  drawLoopWorld(nyScene);
-  return;
- }
- // Lightweight playable fallback if an image fails to download.
- a.fillStyle='#ddcdad';a.fillRect(0,0,W,H);manhattanMiniDistricts(a);
- for(const [u,v] of edges){
-  const p=edgePath(u,v).map(q=>[q.x,q.y]);line(a,p,'#ecd5af',R+12);line(a,p,'#8f9594',R);
-  a.save();a.setLineDash([17,18]);line(a,p,'#f4e9d0',3);a.restore();
- }
- const s=nodes[school];building(a,s.x,s.y-35,175,60,'#d88e76','#a66b55','school');
- a.save();a.setLineDash([8,5]);rr(a,s.x-54,s.y-25,108,50,5,'#a6bab7','#5e8994',2);a.restore();
-}
+function drawManhattanLand(){drawCityLand()}
 
 // A matching painted world, school bus and paper-cutout cast across levels.
 const sceneImages=Object.fromEntries(['suburb','farm','forest','city','winter','holiday'].map(t=>[t,document.getElementById('art-'+t)]));
@@ -102,8 +86,7 @@ function passengerAppearance(st,i,theme=config.theme){
  }
  const girl=nyGirls.has(st.name),n=(girl?extraGirls:extraBoys).indexOf(st.name);
  let type;
- if(theme==='manhattan')type=girl?(Math.floor(i/2)%2?'girlB':'girlA'):'boy';
- else if(st.name==='Averie'||st.name==='Asher'||n<0)type=girl?'girlA':'boy';
+ if(st.name==='Averie'||st.name==='Asher'||n<0)type=girl?'girlA':'boy';
  else if(n%4===0)type=girl?'girlB':'boy';
  if(type)return {image:nyPlaypieces,type,w:73,h:97};
  return {image:kidAtlas,col:n%3,row:girl?1:0,cols:3,w:93,h:104};
@@ -140,7 +123,7 @@ function drawPassengerHead(c,st,i,x,y,w,h,flip=false){
  c.restore();
 }
 function artChild(c,q,st,i,t){
- if(config.theme==='manhattan'){manhattanChild(c,q,st,i,t);return}
+ 
  const [dx,dy]=config.kidOffsets?.[i]??[58,-10],x=q.x+dx,y=q.y+dy,bob=Math.sin(t*3+i)*1.5;
  drawPassengerFigure(c,st,i,x,y+bob,1,dx<0);
  const labelWidth=Math.max(60,st.name.length*8+15);

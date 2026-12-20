@@ -37,7 +37,7 @@
 .level-card.last-completed{outline:4px solid #e5b34e;outline-offset:3px}
 .home-resume{margin:0 auto;flex-shrink:0;display:flex;gap:9px;align-items:center;background:#f9ce65;border:2px solid #94733e;border-radius:12px;min-height:46px;padding:8px 18px;box-shadow:0 4px #bb9957;font-weight:900;touch-action:manipulation;}
 .home-resume span{font-size:22px}
-.home-settings{position:absolute;z-index:8;top:clamp(78px,12vw,130px);right:clamp(10px,4vw,60px);width:min(370px,calc(100% - 20px));border:2px solid #a5895c;border-radius:13px;padding:13px;background:#fff4dc;box-shadow:3px 6px #b59a71,0 10px 30px #56493448;touch-action:pan-y}
+.home-settings{max-height:calc(100% - 150px);overflow:auto;position:absolute;z-index:8;top:clamp(78px,12vw,130px);right:clamp(10px,4vw,60px);width:min(370px,calc(100% - 20px));border:2px solid #a5895c;border-radius:13px;padding:13px;background:#fff4dc;box-shadow:3px 6px #b59a71,0 10px 30px #56493448;touch-action:pan-y}
 .settings-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;margin-bottom:7px}
 .settings-close{border:0;background:transparent;font-size:30px;line-height:1;min-width:42px;min-height:38px;touch-action:manipulation}
 .mode-toggle{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;font-weight:800;touch-action:manipulation}
@@ -131,4 +131,20 @@
 @media(max-width:760px) and (min-height:481px){
  [data-layout="trail"] .level-card:nth-of-type(7){grid-column:2;grid-row:4;justify-self:stretch;width:100%}
  [data-layout="trail"] .level-card:nth-of-type(8){grid-column:1;grid-row:4}
+}
+
+/* Nine adventures: explicit equal-width columns prevent implicit tracks. */
+[data-layout="trail"] .level-grid{width:100%}
+@media(min-width:761px) and (min-height:481px){
+ [data-layout="trail"] .level-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1100px;gap:22px;align-content:start;grid-auto-rows:auto}
+ [data-layout="trail"] .level-card:nth-of-type(n){grid-column:auto;grid-row:auto;width:100%;min-width:0}
+ [data-layout="trail"] .level-card:nth-of-type(4){grid-column:3;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(5){grid-column:2;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(6){grid-column:1;grid-row:2}
+ [data-layout="trail"] .level-card:nth-of-type(7){grid-column:1;grid-row:3}
+ [data-layout="trail"] .level-card:nth-of-type(8){grid-column:2;grid-row:3}
+ [data-layout="trail"] .level-card:nth-of-type(9){grid-column:3;grid-row:3}
+}
+@media(max-width:760px) and (min-height:481px){
+ [data-layout="trail"] .level-card:nth-of-type(9){grid-column:1;grid-row:5}
 }
