@@ -174,19 +174,23 @@ function updateObjective(){if(freeDrive){state.target=null;state.route=[];object
 function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),2200)}
 function chime(win=false){if(muted)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume();[523,659,784,...(win?[1047]:[])].forEach((freq,i)=>{let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.11;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.10,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.23);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.25)})}catch(e){}}
 function arrive(n){if(freeDrive)return;for(let i=0;i<stops.length;i++)if(stops[i].node===n&&!state.got.has(i)){state.got.add(i);notify(stops[i].name+' is on the bus!');chime()}if(n===school&&state.got.size===stops.length){state.done=true;inputs.clear();active=null;gesture=null;showInput();completeLevel();modal.classList.add('show');chime(true);document.getElementById('winHome').focus()}updateObjective()}
+// A graph node can be a real junction, a pickup, or just a hidden point
+// used to trace a road/bridge. Only the first two (and actual road ends)
+// are meaningful places for a quick tap to finish.
+function beginRoad(dir){
+ const next=nodes[state.node].adj[dir];
+ if(next==null)return false;
+ state.from=state.node;state.to=next;state.t=0;state.dir=dir;
+ return true;
+}
 function move(dt){
  if(state.done||!active||bookOpen)return;
  let budget=255*dt,guard=0;
  while(budget>0&&guard++<8){
-  if(state.from==null){
-   const n=nodes[state.node],next=n.adj[active];
-   if(next==null){
-    // A missing road is a stop, not a collision or rebound.
-    // Silently stop at the end of the road; no warning or interruption.
-    if(!inputs.size)active=null;
-    break;
-   }
-   state.from=state.node;state.to=next;state.t=0;state.dir=active;
+  if(state.from==null&&!beginRoad(active)){
+   // A missing direction is not a collision or rebound.
+   if(!inputs.size)active=null;
+   break;
   }
   // Reverse only when the driver explicitly asks for the opposite direction.
   if(active===opp[state.dir]){
@@ -198,11 +202,38 @@ function move(dt){
   if(budget+1e-7<distance){state.t+=budget/len;break;}
   budget=Math.max(0,budget-distance);
   state.node=state.to;state.from=null;state.to=null;state.t=0;
+  const before=state.got.size;
   arrive(state.node);
   if(state.done)break;
-  // A held direction crosses any number of connected blocks. Tapping
-  // travels one block, including a queued turn made before the junction.
-  if(!inputs.size&&active===state.dir){active=null;break;}
+  const travelled=state.dir, n=nodes[state.node];
+  // Exclude the road we just drove in on. Two or more ways onward
+  // require a choice, one is a simple continuation (straight or bent).
+  const onward=Object.keys(n.adj).filter(d=>d!==opp[travelled]);
+  if(inputs.size){
+   // Holding an arrow still drives through successive intersections.
+   // If a perpendicular turn is queued at a hidden straight waypoint,
+   // carry on to the next junction instead of stopping in mid-street.
+   if(n.adj[active]!=null)continue;
+   if(onward.length===1&&onward[0]===travelled){beginRoad(travelled);continue;}
+   break;
+  }
+  const pickedUp=state.got.size>before;
+  if(pickedUp||state.node===school||onward.length===0){
+   active=null;break;
+  }
+  if(onward.length>1){
+   // A deliberate turn tapped while moving is honored at this junction.
+   // Otherwise stop here and let the child choose the next direction.
+   if(active!==travelled&&onward.includes(active))continue;
+   active=null;break;
+  }
+  // A single way forward is not an intersection. Skip straight tracing
+  // points, and follow an unbranched corner without another button press.
+  // Keep a queued perpendicular turn across a straight segment, but don't
+  // let an old direction cause an unintended U-turn after a forced bend.
+  const only=onward[0];
+  if(active===travelled||active===only||only!==travelled)active=only;
+  beginRoad(only);
  }
 }
 function child(c,x,y,col,bob){c.save();c.translate(x,y+bob);ellipse(c,5,3,14,5,'#715b4270');line(c,[[-4,-11],[-7,0]],'#554e45',5);line(c,[[4,-11],[7,0]],'#554e45',5);rr(c,-11,-27,22,19,5,col,'#795e49',1.8);line(c,[[-10,-23],[-15,-14]],'#e9b58a',4);line(c,[[11,-23],[16,-16]],'#e9b58a',4);ellipse(c,0,-35,11,13,'#e5b182','#80583e',1.5);poly(c,[[-10,-36],[-11,-43],[-5,-49],[5,-48],[12,-42],[10,-35],[3,-40],[-2,-38],[-6,-42]],'#694f3b','#694f3b',1);ellipse(c,-4,-35,1.5,1.7,'#533f35');ellipse(c,4,-35,1.5,1.7,'#533f35');line(c,[[-3,-30],[0,-28],[4,-31]],'#a96952',1.5);c.restore()}
@@ -284,7 +315,7 @@ function press(d,source=d){
 function release(source){
  if(!inputs.delete(source))return;
  if(inputs.size)active=[...inputs.values()].at(-1);
- // With no held inputs, finish the current block / queued turn.
+ // With no held inputs, continue to the next real stopping point.
  showInput();
 }
 function cancelAll(){inputs.clear();active=null;gesture=null;showInput()}
@@ -331,7 +362,7 @@ for(const event of ['touchend','touchcancel'])window.addEventListener(event,e=>{
 for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>release('pointer:'+e.pointerId));
 // Drag anywhere on the playfield: the point under the finger becomes a
 // temporary steering stick.  Moving the finger changes direction, holding
-// it off-center keeps driving, and a quick swipe travels one block.
+// it off-center keeps driving; a quick swipe drives to a meaningful stop.
 const GESTURE_DEADZONE=10, GESTURE_RADIUS=28;
 function localPoint(x,y){const r=canvas.getBoundingClientRect();return {x:x-r.left,y:y-r.top}}
 function beginGesture(source,x,y){
