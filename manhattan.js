@@ -108,14 +108,19 @@ const KID_HEADS=[
  [[112,14,260,228],[607,14,258,228],[1114,14,265,228]],
  [[80,526,300,226],[596,534,276,230],[1105,534,268,224]]
 ];
+// Holiday head portraits crop the same seven figures as the roadside art.
+const HOLIDAY_HEADS=[
+ [[60,8,273,237],[529,4,248,216],[975,8,225,213],[1397,4,240,248]],
+ [[130,455,215,251],[532,446,224,229],[957,447,238,227],null]
+];
 function drawPassengerHead(c,st,i,x,y,w,h,flip=false){
- const a=passengerAppearance(st,i),rect=a.type?NY_HEADS[a.type]:a.image===kidAtlas?KID_HEADS[a.row][a.col]:null;
+ const a=passengerAppearance(st,i),rect=a.type?NY_HEADS[a.type]:a.image===kidAtlas?KID_HEADS[a.row][a.col]:a.image===holidayAtlas?HOLIDAY_HEADS[a.row][a.col]:null;
  c.save();c.translate(x,y);
  c.beginPath();c.roundRect(-w/2,-h/2,w,h,2);c.clip();
  if(rect&&nyReady(a.image)){
   const [sx,sy,sw,sh]=rect,k=Math.min(w/sw,h/sh),dw=sw*k,dh=sh*k;
   if(flip)c.scale(-1,1);
-  const rx=a.image.naturalWidth/1536,ry=a.image.naturalHeight/1024;
+  const rx=a.image.naturalWidth/(a.image===holidayAtlas?1774:1536),ry=a.image.naturalHeight/(a.image===holidayAtlas?887:1024);
   c.drawImage(a.image,sx*rx,sy*ry,sw*rx,sh*ry,-dw/2,-dh/2,dw,dh);
  }else{
   const k=h/26;c.scale(k,k);drawPassengerFigure(c,st,i,0,36,1,flip);
