@@ -466,20 +466,65 @@ try{
  muted=localStorage.getItem('paperTownMuted')==='true';
 }catch(_){}
 function updateSoundButtons(){soundBtn.textContent=muted?'♫ Off':'♫ On';bookSound.textContent=muted?'♫̸':'♫';[soundBtn,bookSound].forEach(b=>{b.setAttribute('aria-pressed',String(!muted))})}
+// Quiet Quest is decoded once into a looping Web Audio buffer so the
+// musical seam has no media-element seek gap. The native <audio> loop is
+// retained as a fallback for browsers that cannot decode the buffer.
 musicEl.volume=.35;
+const QUIET_QUEST_SECONDS=118.68;
+let musicBuffer=null,musicLoad=null,musicSource=null,musicGain=null,
+    musicOffset=0,musicStartedAt=0,musicFallback=false;
+function fallbackMusic(){
+ if(!muted&&!document.hidden&&musicEl.paused)musicEl.play().catch(()=>{});
+}
+function playMusicBuffer(){
+ if(muted||document.hidden||musicFallback||!musicBuffer||musicSource||!audio||audio.state!=='running')return;
+ try{
+  if(!musicGain){musicGain=audio.createGain();musicGain.gain.value=.35;musicGain.connect(audio.destination)}
+  const source=audio.createBufferSource();
+  source.buffer=musicBuffer;source.loop=true;source.loopStart=0;
+  // MP3 encoders pad their final frame; use the approved master's length.
+  source.loopEnd=Math.min(QUIET_QUEST_SECONDS,musicBuffer.duration);
+  source.connect(musicGain);
+  musicOffset%=source.loopEnd;musicStartedAt=audio.currentTime;
+  source.start(0,musicOffset);musicSource=source;
+ }catch(_){musicFallback=true;fallbackMusic()}
+}
+function pauseMusic(){
+ musicEl.pause();
+ if(musicSource){
+  const source=musicSource;
+  musicOffset=(musicOffset+Math.max(0,audio.currentTime-musicStartedAt))%source.loopEnd;
+  musicSource=null;
+  try{source.stop();source.disconnect()}catch(_){}
+ }
+}
 function startMusic(){
  if(muted||document.hidden)return;
- if(musicEl.paused)musicEl.play().catch(()=>{});
- try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch(_){}
+ if(musicFallback){fallbackMusic();return}
+ try{
+  const AudioCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtor||typeof fetch!=='function')throw Error('Audio buffer not available');
+  audio??=new AudioCtor();
+  // Resume synchronously in the pointer/touch gesture for iOS autoplay.
+  if(audio.state!=='running')audio.resume().then(playMusicBuffer).catch(()=>{});
+  else playMusicBuffer();
+  if(!musicLoad)musicLoad=fetch(musicEl.src).then(response=>{
+   if(!response.ok)throw Error('Music file unavailable');return response.arrayBuffer();
+  }).then(bytes=>audio.decodeAudioData(bytes)).then(buffer=>{
+   musicBuffer=buffer;playMusicBuffer();
+  }).catch(()=>{
+   musicFallback=true;fallbackMusic();
+  });
+ }catch(_){musicFallback=true;fallbackMusic()}
 }
 function toggleSound(){
  muted=!muted;updateSoundButtons();
  try{localStorage.setItem('paperTownMuted',String(muted))}catch(_){}
- if(muted)musicEl.pause();else startMusic();
+ if(muted)pauseMusic();else startMusic();
 }
 soundBtn.onclick=toggleSound;bookSound.onclick=toggleSound;
 for(const e of ['pointerdown','touchstart','click','keydown'])window.addEventListener(e,startMusic,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)musicEl.pause();else startMusic()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMusic();else startMusic()});
 updateSoundButtons();
 function loadLevel(n,free=false,initial=false){
  clearTimeout(winTimer);winTimer=null;hasDriven=!initial;
