@@ -184,19 +184,139 @@ function zooFollow(p){
   }
   state.followPoint={...at};
 }
-function zooWater(c,t){
-  if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  // Small highlights drift across existing crayon water, not over the paths.
-  c.save();c.globalAlpha=.55;c.strokeStyle='#d5f7ff';c.lineWidth=2.1;
-  for(const [x,y,w,h] of [[176,358,82,22],[252,544,83,17],[785,615,68,21],[860,188,57,18]]){
-    for(let i=0;i<3;i++){
-      const f=(t*.18+i/3)%1,xx=(x+f*w)*ZOO_SCALE,yy=(y+Math.sin(i*3)*h*.32)*ZOO_SCALE;
-      c.globalAlpha=.5*Math.sin(f*Math.PI);c.beginPath();c.moveTo(xx,yy);c.quadraticCurveTo(xx+8,yy-2,xx+17,yy);c.stroke();
+// Ambient animation is registered to original illustration pixels. Nothing in
+// this renderer changes the road graph, vehicle, doors, or pickup locations.
+const ZOO_MOTION_QUERY=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const ZOO_SWAY_FRAMES=21;
+// [left, top, width, height, displacement in art pixels, period, phase, weight]
+// Keep patches around leaves / fabric / hanging cars, away from road surfaces.
+const ZOO_SWAY_REGIONS=[
+ [4,9,92,94,4.3,6.6,.5,0], [76,0,83,90,5.0,7.2,2,0],
+ [230,0,100,88,3.8,8.3,1.2,0], [544,6,102,111,4.4,7.7,3.9,0],
+ [712,0,89,89,4.0,6.9,4.7,0], [1406,5,111,91,4.0,7.5,.8,0],
+ [1551,37,119,122,5.1,8.2,3.4,0],
+ [20,69,104,118,4.5,7.8,3.1,0], [330,76,92,98,4.6,7.4,1.6,0],
+ [612,51,84,94,4.4,6.5,4.9,0], [1027,96,172,80,3.6,8.8,2.3,0],
+ [1310,102,111,83,3.5,8.3,5.2,0],
+ [0,445,80,104,4.7,6.8,1.9,0], [378,283,89,65,3.6,6.7,.8,0],
+ [504,279,72,72,3.7,7.4,4.4,0], [463,454,100,99,5.2,7.0,.2,0],
+ [565,425,105,112,5.2,7.9,2.2,0], [798,458,87,99,4.6,7.4,3.7,0],
+ [1001,458,85,89,4.0,8.0,5.4,0], [1115,467,94,65,3.5,7.7,4.2,0],
+ [1261,468,86,76,3.5,8.2,2.9,0], [0,583,97,113,5.2,7.0,1.3,0],
+ [334,590,132,98,4.1,8.5,4.5,0], [1090,644,83,88,4.2,7.2,3.9,0],
+ [1510,803,161,136,5.2,7.7,.9,0], [511,844,128,96,5.3,7.8,3.5,0],
+ [958,853,114,87,4.3,8.4,2.1,0], [1361,813,125,124,4.6,7.7,5.2,0],
+ // Hanging gondolas have a slower arc, anchored near the cable.
+ [944,23,85,96,2.7,8.9,1.2,1], [1056,24,88,99,2.9,9.7,4.2,1],
+ // Entry and merry-go-round cloth flags.
+ [107,590,43,42,2.7,3.9,2.1,1], [324,593,48,41,2.6,4.4,4,1],
+ [1045,655,40,37,2.2,3.5,1.6,1]
+].map(([x,y,w,h,amplitude,period,phase,weight])=>({x,y,w,h,amplitude,period,phase,weight,atlas:null}));
+let zooMotionUnavailable=false;
+function zooBuildSway(region){
+  const {x,y,w,h,amplitude,weight}=region;
+  const source=document.createElement('canvas');source.width=w;source.height=h;
+  const sc=source.getContext('2d',{willReadFrequently:true});sc.drawImage(zooScene,x,y,w,h,0,0,w,h);
+  const original=sc.getImageData(0,0,w,h);
+  if(!original?.data)return null;
+  const atlas=document.createElement('canvas');atlas.width=w*ZOO_SWAY_FRAMES;atlas.height=h;
+  const ac=atlas.getContext('2d'),frame=ac.createImageData(w,h),src=original.data,dst=frame.data;
+  // Displacement goes smoothly to zero at every patch boundary. The original
+  // illustration's paper texture is sampled, rather than redrawn or replaced.
+  const dx=new Float32Array(w*h);
+  for(let v=0;v<h;v++){
+    const fy=v/(h-1),vertical=Math.pow(Math.sin(Math.PI*fy),1.25)*(weight===1?.45+1.2*fy:1.45-.65*fy);
+    for(let u=0;u<w;u++){
+      const fx=u/(w-1);
+      dx[v*w+u]=amplitude*vertical*Math.pow(Math.sin(Math.PI*fx),1.6);
     }
-  }c.restore();
+  }
+  for(let k=0;k<ZOO_SWAY_FRAMES;k++){
+    const f=k/(ZOO_SWAY_FRAMES-1)*2-1;
+    if(Math.abs(f)<.0001){ac.putImageData(original,k*w,0);continue}
+    for(let v=0;v<h;v++)for(let u=0;u<w;u++){
+      const i=(v*w+u)*4,at=Math.min(w-1,Math.max(0,u-dx[v*w+u]*f)),l=Math.floor(at),r=Math.min(w-1,l+1),mix=at-l;
+      const lo=(v*w+l)*4,hi=(v*w+r)*4;
+      for(let b=0;b<3;b++)dst[i+b]=src[lo+b]+(src[hi+b]-src[lo+b])*mix;
+      dst[i+3]=255;
+    }
+    ac.putImageData(frame,k*w,0);
+  }
+  return atlas;
+}
+function zooSway(c,t){
+  if(zooMotionUnavailable||!nyReady(zooScene))return;
+  const {left,top}=cameraOffset(),right=left+vw/zoom,bottom=top+vh/zoom;
+  let built=false;
+  // Build at most one visible patch each frame; offscreen scenery consumes
+  // no animation draw calls. Each built atlas takes one drawImage per frame.
+  for(const r of ZOO_SWAY_REGIONS){
+    const {x,y,w,h,period,phase}=r,X=x*ZOO_SCALE,Y=y*ZOO_SCALE,WW=w*ZOO_SCALE,HH=h*ZOO_SCALE;
+    if(X+WW<left||X>right||Y+HH<top||Y>bottom)continue;
+    if(!r.atlas&&!built){
+      built=true;
+      try{r.atlas=zooBuildSway(r)}catch(_){zooMotionUnavailable=true;return}
+      if(!r.atlas){zooMotionUnavailable=true;return}
+    }
+    if(!r.atlas)continue;
+    const sway=.83*Math.sin(t*Math.PI*2/period+phase)+.17*Math.sin(t*Math.PI*2/(period*.59)+phase*1.37);
+    const frame=Math.round((sway+1)*.5*(ZOO_SWAY_FRAMES-1));
+    c.drawImage(r.atlas,frame*w,0,w,h,X,Y,WW,HH);
+  }
+}
+function zooWater(c,t){
+  // All coordinates below are in the source art's original pixel grid.
+  c.save();c.scale(ZOO_SCALE,ZOO_SCALE);c.lineCap='round';c.lineJoin='round';
+  // White-blue glints travel down the painted waterfall faces, dissolving
+  // before the rock ledges. Different falls never pulse in exact sync.
+  const falls=[
+    [214,176,32,40], [174,287,48,34], [745,115,66,45], [924,150,29,31],
+    [690,479,34,20], [661,502,68,26], [670,559,43,24]
+  ];
+  c.strokeStyle='#dcf9ff';c.lineWidth=1.3;
+  for(let j=0;j<falls.length;j++){
+    const [x,y,w,h]=falls[j];
+    c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+    for(let i=0;i<6;i++){
+      const p=(t*(.50+j*.015)+i*.173+j*.193)%1;
+      const xx=x+4+(i+.5)/6*(w-8)+Math.sin(p*4+i)*.7,yy=y+p*h;
+      c.globalAlpha=.48*Math.sin(Math.PI*p);
+      c.beginPath();c.moveTo(xx,yy);c.quadraticCurveTo(xx+.9,yy+3,xx+.4,yy+7);c.stroke();
+    }
+    c.restore();
+  }
+  // Soft, expanding, hand-painted ripples on pond and fountain surfaces.
+  const pools=[
+    [198,227,15,4], [104,383,18,5], [204,391,24,5], [279,378,18,4],
+    [443,383,16,4], [517,387,15,4], [365,544,22,5], [323,564,14,3],
+    [747,620,22,5], [780,632,18,4], [701,589,19,4],
+    [803,201,22,4], [880,195,15,4], [223,874,16,4]
+  ];
+  for(let i=0;i<pools.length;i++){
+    const [x,y,rx,ry]=pools[i];
+    const f=(t*.28+i*.381)%1;
+    c.globalAlpha=.46*Math.sin(Math.PI*f);c.lineWidth=1.1;
+    c.beginPath();c.ellipse(x,y,rx*(.35+.65*f),ry*(.35+.65*f),0,.15,Math.PI*1.85);c.stroke();
+  }
+  // The entrance fountain's four illustrated jets have individual droplets
+  // and tiny splashes; the basin, sculptures, and stone plaza stay fixed.
+  for(const [j,[x,y,h]] of [[179,870,17],[210,878,15],[253,881,17],[286,872,19]].entries()){
+    for(let i=0;i<5;i++){
+      const f=(t*.94+i*.20+j*.29)%1,xx=x+Math.sin(i*2.4+j)*f*3.6,yy=y-4*h*f*(1-f);
+      c.globalAlpha=.67*Math.sin(Math.PI*f);c.fillStyle='#e9fcff';
+      c.beginPath();c.ellipse(xx,yy,1.35,1.65,0,0,Math.PI*2);c.fill();
+    }
+    const splash=(t*.75+j*.37)%1;
+    c.globalAlpha=.55*(1-splash);c.strokeStyle='#e5faff';c.lineWidth=1.3;
+    c.beginPath();c.ellipse(x,y,3+splash*5,1+splash*2,0,0,Math.PI*2);c.stroke();
+  }
+  c.restore();
+}
+function drawZooAtmosphere(c,t){
+  if(bookOpen||ZOO_MOTION_QUERY?.matches||!Number.isFinite(t))return;
+  zooSway(c,t);zooWater(c,t);
 }
 function drawZooWorld(c,p,t){
-  zooWater(c,t);
   if(!freeDrive){
     for(let i=0;i<stops.length;i++){
       const s=stops[i];
