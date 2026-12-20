@@ -7,30 +7,56 @@ let edgeGeometries=new Map();
 const edgeKey=(a,b)=>a<b?a+':'+b:b+':'+a;
 function configureMap(index) {
  level=index;config=LEVELS[index];({w:W,h:H,x:X,y:Y}=config);
- R=88;nodes=[];edges=[];edgeGeometries=new Map();
+ R=config.roadWidth??88;nodes=[];edges=[];edgeGeometries=new Map();
  for(let j=0;j<Y.length;j++)for(let i=0;i<X.length;i++)nodes.push({x:X[i],y:Y[j],i,j,adj:{}});
  const blocked=new Set(config.blocked);
+ // Illustrated worlds use their individually traced street graphs.
+ let allowed=null;
+ if(config.roads){
+  allowed=new Set();
+  for(const [j,from,to] of config.roads.horizontal)for(let i=from;i<to;i++)allowed.add(edgeKey(id(i,j),id(i+1,j)));
+  for(const [i,from,to] of config.roads.vertical)for(let j=from;j<to;j++)allowed.add(edgeKey(id(i,j),id(i,j+1)));
+ }
  for(const n of nodes)for(const [d,[di,dj]] of Object.entries(dirs)){
   let i=n.i+di,j=n.j+dj;
   if(i<0||i>=X.length||j<0||j>=Y.length)continue;
   if(blocked.has(n.i+','+n.j+','+d)||blocked.has(i+','+j+','+opp[d]))continue;
+  if(allowed&&!allowed.has(edgeKey(id(n.i,n.j),id(i,j))))continue;
   n.adj[d]=id(i,j);
  }
- const [si,sj]=config.school,west=id(si,sj+1),east=id(si+1,sj+1);
+ // The new border roads contain junctions only at real turning points.
+ if(config.ring){
+  const r=config.ring,offset=nodes.length;
+  for(const p of r.pts)nodes.push({...p,adj:{}});
+  function connect(u,v){
+   const a=nodes[u],b=nodes[v],d=a.y===b.y?(a.x<b.x?'E':'W'):(a.y<b.y?'S':'N');
+   a.adj[d]=v;b.adj[opp[d]]=u;
+  }
+  for(const [u,v] of r.links)connect(offset+u,offset+v);
+  for(const branch of r.branches)connect(id(...branch.from),offset+branch.to);
+ }
  school=nodes.length;
- nodes.push({x:(X[si]+X[si+1])/2,y:Y[sj+1],adj:{W:west,E:east}});
- nodes[west].adj.E=school;nodes[east].adj.W=school;
+ if(config.schoolBay){
+  // A short spur ends inside the actual painted school drop-off bay.
+  const bay=config.schoolBay,from=id(...bay.from);
+  nodes.push({x:bay.x,y:bay.y,adj:{S:from}});nodes[from].adj.N=school;
+ }else{
+  const [si,sj]=config.school,west=id(si,sj+1),east=id(si+1,sj+1);
+  nodes.push({x:(X[si]+X[si+1])/2,y:Y[sj+1],adj:{W:west,E:east}});
+  nodes[west].adj.E=school;nodes[east].adj.W=school;
+ }
  nodes.forEach((n,i)=>{for(const d of ['E','S'])if(n.adj[d]!=null)edges.push([i,n.adj[d],d])});
  stops=config.kids.map(([i,j],k)=>({node:id(i,j),name:config.names?.[k],color:KID_COLORS[k],...config.passengers?.[k]}));
  for(const [u,v,d] of edges){
   const p=nodes[u],q=nodes[v];let amp=0;
-  if(config.theme==='farm'&&u!==school&&v!==school)amp=((p.i+p.j)%3===0?1:-1)*(d==='E'?30:26);
-  if(config.theme==='city'&&u!==school&&v!==school){
+  if(!config.art&&config.theme==='farm'&&u!==school&&v!==school)amp=((p.i+p.j)%3===0?1:-1)*(d==='E'?30:26);
+  if(!config.art&&config.theme==='city'&&u!==school&&v!==school){
    if(d==='E'&&p.i===2&&p.j===1)amp=-49;
    if(d==='E'&&p.i===2&&p.j===2)amp=49;
    if(d==='S'&&p.i===2&&p.j===1)amp=49;
    if(d==='S'&&p.i===3&&p.j===1)amp=-49;
   }
+  if(config.curves){const curve=config.curves.find(([a,b])=>id(...a)===u&&id(...b)===v);if(curve)amp=curve[2]}
   const points=[];let length=0;
   for(let k=0;k<=24;k++){
    const t=k/24,offset=amp*Math.sin(Math.PI*t)**2;
@@ -129,10 +155,22 @@ function drawLand(){a.fillStyle='#bed096';a.fillRect(0,0,W,H);crayon(a,0,0,W,H,'
 let state,inputs=new Map(),active=null,gesture=null,muted=false,audio=null,toastT=0,raf=0,last=0,lastDriveMotion=-Infinity,cam={x:0,y:0},vw=1,vh=1,zoom=.9,pxRatio=1;
 const passengerHud=document.getElementById('passengerHud'),drivingActions=document.getElementById('drivingActions'),dots=document.getElementById('dots'), count=document.getElementById('count'), objective=document.getElementById('objective'), toast=document.getElementById('toast'), modal=document.getElementById('modal');
 
-function reset(){lastDriveMotion=-Infinity;passengerHud.classList.remove('driving');drivingActions.classList.remove('driving');state={node:id(...config.spawn),from:null,to:null,t:0,dir:'W',got:new Set(),done:false,pulse:0,route:[],target:null};inputs.clear();active=null;gesture=null;modal.classList.remove('show');toast.classList.remove('show');document.querySelectorAll('.dir').forEach(b=>b.classList.remove('active'));updateObjective();let p=position();cam.x=p.x;cam.y=p.y;draw(0)}
+function reset(){lastDriveMotion=-Infinity;passengerHud.classList.remove('driving');drivingActions.classList.remove('driving');state={node:id(...config.spawn),from:null,to:null,t:0,dir:config.spawnDir??'W',got:new Set(),done:false,pulse:0,route:[],target:null};inputs.clear();active=null;gesture=null;modal.classList.remove('show');toast.classList.remove('show');document.querySelectorAll('.dir').forEach(b=>b.classList.remove('active'));updateObjective();let p=position();cam.x=p.x;cam.y=p.y;draw(0)}
 function position(){if(state.from==null)return nodes[state.node];return edgePoint(state.from,state.to,state.t)}
-function bfs(start,target){let queue=[start],parents=new Map([[start,null]]);while(queue.length){let n=queue.shift();if(n===target){let path=[];while(n!=null){path.unshift(n);n=parents.get(n)}return path}for(let adj of Object.values(nodes[n].adj))if(!parents.has(adj)){parents.set(adj,n);queue.push(adj)}}return []}
-function updateObjective(){if(freeDrive){state.target=null;state.route=[];objective.textContent='Take any road and explore!';count.textContent='Free drive';return}let available=stops.filter((s,i)=>!state.got.has(i));let start=state.from==null?state.node:(state.t>.5?state.to:state.from);if(!available.length){state.target=school;state.route=bfs(start,school);objective.textContent=config.theme==='holiday'?'All holiday friends aboard! Drive to Holiday School.':'Everyone is aboard! Drive to the front of the school.'}else{available.sort((a,b)=>bfs(start,a.node).length-bfs(start,b.node).length);state.target=available[0].node;state.route=bfs(start,state.target);objective.textContent='Next stop: '+available[0].name+'! Follow the blue trail.'}count.textContent=state.got.size+' / '+stops.length+(config.theme==='holiday'?' friends':' kids');[...dots.children].forEach((e,i)=>e.classList.toggle('on',state.got.has(i)))}
+// Use actual road distance, not the number of junctions: otherwise an
+// outside loop with fewer junctions could send the player on a long detour.
+function bfs(start,target){
+ const pending=new Set([start]),dist=new Map([[start,0]]),parents=new Map([[start,null]]);
+ while(pending.size){
+  let n=null,best=Infinity;for(const q of pending){const d=dist.get(q);if(d<best){best=d;n=q}}
+  pending.delete(n);
+  if(n===target){const path=[];while(n!=null){path.unshift(n);n=parents.get(n)}return path}
+  for(const q of Object.values(nodes[n].adj)){const next=best+edgeLength(n,q);if(next<(dist.get(q)??Infinity)){dist.set(q,next);parents.set(q,n);pending.add(q)}}
+ }
+ return [];
+}
+function routeDistance(route){return route.length?route.slice(1).reduce((sum,n,i)=>sum+edgeLength(route[i],n),0):Infinity}
+function updateObjective(){if(freeDrive){state.target=null;state.route=[];objective.textContent='Take any road and explore!';count.textContent='Free drive';return}let available=stops.filter((s,i)=>!state.got.has(i));let start=state.from==null?state.node:(state.t>.5?state.to:state.from);if(!available.length){state.target=school;state.route=bfs(start,school);objective.textContent=config.theme==='holiday'?'All holiday friends aboard! Drive to Holiday School.':'Everyone is aboard! Drive to the front of the school.'}else{available.sort((a,b)=>routeDistance(bfs(start,a.node))-routeDistance(bfs(start,b.node)));state.target=available[0].node;state.route=bfs(start,state.target);objective.textContent='Next stop: '+available[0].name+'! Follow the blue trail.'}count.textContent=state.got.size+' / '+stops.length+(config.theme==='holiday'?' friends':' kids');[...dots.children].forEach((e,i)=>e.classList.toggle('on',state.got.has(i)))}
 function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),2200)}
 function chime(win=false){if(muted)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume();[523,659,784,...(win?[1047]:[])].forEach((freq,i)=>{let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.11;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.10,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.23);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.25)})}catch(e){}}
 function arrive(n){if(freeDrive)return;for(let i=0;i<stops.length;i++)if(stops[i].node===n&&!state.got.has(i)){state.got.add(i);notify(stops[i].name+' is on the bus!');chime()}if(n===school&&state.got.size===stops.length){state.done=true;inputs.clear();active=null;gesture=null;showInput();completeLevel();modal.classList.add('show');chime(true);document.getElementById('winHome').focus()}updateObjective()}
@@ -168,8 +206,8 @@ function move(dt){
  }
 }
 function child(c,x,y,col,bob){c.save();c.translate(x,y+bob);ellipse(c,5,3,14,5,'#715b4270');line(c,[[-4,-11],[-7,0]],'#554e45',5);line(c,[[4,-11],[7,0]],'#554e45',5);rr(c,-11,-27,22,19,5,col,'#795e49',1.8);line(c,[[-10,-23],[-15,-14]],'#e9b58a',4);line(c,[[11,-23],[16,-16]],'#e9b58a',4);ellipse(c,0,-35,11,13,'#e5b182','#80583e',1.5);poly(c,[[-10,-36],[-11,-43],[-5,-49],[5,-48],[12,-42],[10,-35],[3,-40],[-2,-38],[-6,-42]],'#694f3b','#694f3b',1);ellipse(c,-4,-35,1.5,1.7,'#533f35');ellipse(c,4,-35,1.5,1.7,'#533f35');line(c,[[-3,-30],[0,-28],[4,-31]],'#a96952',1.5);c.restore()}
-function marker(c,x,y,type,highlight,t){let color=type==='school'?'#58a2b9':'#e5826d',border=type==='school'?'#45778b':'#9d5b4e';ellipse(c,x,y,25+Math.sin(t*3)*3,25+Math.sin(t*3)*3,highlight?'#fff1ba77':'#ffefd04b',highlight?'#fff4b4':'#f1d6bf',highlight?3:1.5);rr(c,x-13,y-15,26,25,7,color,border,2);poly(c,[[x-5,y+8],[x,y+17],[x+5,y+8]],color,border,1.4);text(c,type==='school'?'S':'!',x,y-2,18,'#fff4d6')}
-function bus(c,p,t){let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
+function marker(c,x,y,type,highlight,t){if((config.art||config.theme==='manhattan')&&type==='kid'){manhattanPickup(c,x,y,highlight,t);return}let color=type==='school'?'#58a2b9':'#e5826d',border=type==='school'?'#45778b':'#9d5b4e';ellipse(c,x,y,25+Math.sin(t*3)*3,25+Math.sin(t*3)*3,highlight?'#fff1ba77':'#ffefd04b',highlight?'#fff4b4':'#f1d6bf',highlight?3:1.5);rr(c,x-13,y-15,26,25,7,color,border,2);poly(c,[[x-5,y+8],[x,y+17],[x+5,y+8]],color,border,1.4);text(c,type==='school'?'S':'!',x,y-2,18,'#fff4d6')}
+function bus(c,p,t){if((config.art||config.theme==='manhattan')&&manhattanBus(c,p,state.dir))return;let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
  rr(c,-35,-14+5,74,35,9,'#514b36a0',null);for(let x of [-21,23]){rr(c,x-6,-21,13,8,3,'#434740','#292e2b',1);rr(c,x-6,13,13,8,3,'#434740','#292e2b',1)}
  rr(c,-37,-17,74,34,7,'#df9e2c','#76582f',2.4);rr(c,-34,-13,68,26,5,'#f6ca4b','#b77e2e',2);rr(c,24,-12,9,24,3,'#5d9da9','#547077',1.5);rr(c,-31,-12,7,24,2,'#c7d8cc','#7f8f78',1);for(let i=0;i<5;i++){rr(c,-19+i*8,-16,6,6,1.3,'#76a6ad','#617c79',1);rr(c,-19+i*8,10,6,6,1.3,'#76a6ad','#617c79',1)}line(c,[[-33,-8],[22,-8]],'#ac782f',1.8);line(c,[[-33,8],[22,8]],'#ac782f',1.8);c.save();if(state.dir==='W'||state.dir==='N')c.rotate(Math.PI);text(c,'SCHOOL BUS',0,0,8,'#695126');c.restore();ellipse(c,34,-12,3,3,'#fff2bb');ellipse(c,34,12,3,3,'#fff2bb');ellipse(c,-35,-11,3,3,'#c76552');ellipse(c,-35,11,3,3,'#c76552');c.restore()}
 function routePoints(){
@@ -193,11 +231,32 @@ function routePoints(){
  for(let i=0;i<r.length-1;i++)points.push(...edgePath(r[i],r[i+1]).slice(1));
  return points;
 }
-function drawRoute(c,scale=1){let r=routePoints();if(r.length<2)return;c.save();c.setLineDash([8/scale,10/scale]);line(c,r.map(p=>[p.x,p.y]),'#4389a9',4/scale);c.restore()}
-function resize(){let r=canvas.getBoundingClientRect();vw=r.width;vh=r.height;pxRatio=Math.min(devicePixelRatio||1,2);canvas.width=vw*pxRatio;canvas.height=vh*pxRatio;zoom=clamp(Math.min(vw/770,vh/570),.55,1.12);if(vw<550)zoom=clamp(vw/620,.58,.85);draw(0)}
-function drawMap(){mc.clearRect(0,0,360,260);mc.save();mc.scale(360/W,260/H);mc.fillStyle=config.palette[0];mc.fillRect(0,0,W,H);if(config.theme==='holiday')holidayDistricts(mc,false);for(let [u,v] of edges){let p=nodes[u],q=nodes[v];line(mc,edgePath(u,v).map(p=>[p.x,p.y]),'#8a938e',R)}drawRoute(mc,.2);for(let i=0;i<stops.length;i++){if(freeDrive||state.got.has(i))continue;let p=nodes[stops[i].node];ellipse(mc,p.x,p.y,35,35,config.theme==='holiday'?stops[i].color:'#e5826d','#984d43',6)}let s=nodes[school];rr(mc,s.x-35,s.y-35,70,70,5,'#5aa4b9','#407281',5);let p=position();let left=clamp(cam.x-vw/2/zoom,0,Math.max(0,W-vw/zoom)),top=clamp(cam.y-vh/2/zoom,-Math.min(175,vh*.29)/zoom,Math.max(0,H-vh/zoom)+Math.min(85,vh*.12)/zoom);mc.strokeStyle='#fff4d6';mc.lineWidth=8;mc.strokeRect(left,top,Math.min(W,vw/zoom),Math.min(H,vh/zoom));mc.save();mc.translate(p.x,p.y);mc.rotate(p.angle??{E:0,W:Math.PI,N:-Math.PI/2,S:Math.PI/2}[state.dir]);poly(mc,[[48,0],[-28,-30],[-14,0],[-28,30]],'#ffd065','#805b26',5);mc.restore();mc.restore()}
-function draw(t){if(!state||!vw)return;let p=position();let hx=vw/2/zoom,hy=vh/2/zoom;let ox=clamp(cam.x-hx,0,Math.max(0,W-2*hx)),oy=clamp(cam.y-hy,-Math.min(175,vh*.29)/zoom,Math.max(0,H-2*hy)+Math.min(85,vh*.12)/zoom);ctx.setTransform(pxRatio,0,0,pxRatio,0,0);ctx.fillStyle='#d9c69f';ctx.fillRect(0,0,vw,vh);ctx.save();ctx.scale(zoom,zoom);ctx.translate(-ox,-oy);ctx.fillStyle='#9c8868';ctx.fillRect(5,7,W,H);ctx.drawImage(land,0,0);drawRoute(ctx,1);let s=nodes[school];marker(ctx,s.x,s.y,'school',state.target===school,t);
- for(let i=0;i<stops.length;i++){if(freeDrive||state.got.has(i))continue;let st=stops[i],q=nodes[st.node],isTarget=state.target===st.node;marker(ctx,q.x,q.y,'kid',isTarget,t);if(st.type){holidayCharacter(ctx,st.type,q.x+59,q.y-10,.94,Math.sin(t*3+i)*2);let labelWidth=Math.max(58,st.name.length*7+15);rr(ctx,q.x+59-labelWidth/2,q.y-119,labelWidth,20,4,'#fff1d1','#a68b65',1.5);text(ctx,st.name,q.x+59,q.y-109,13,'#684e39')}else{child(ctx,q.x+55,q.y-13,st.color,Math.sin(t*3+i)*2);let labelWidth=Math.max(52,st.name.length*7+12);rr(ctx,q.x+55-labelWidth/2,q.y-72,labelWidth,16,4,'#fff1d1','#a68b65',1.2);text(ctx,st.name,q.x+55,q.y-64,12,'#684e39')}}
+function drawRoute(c,scale=1){let r=routePoints();if(r.length<2)return;c.save();
+ if((config.art||config.theme==='manhattan')&&scale===1){
+  c.setLineDash([20,14]);const pts=r.map(p=>[p.x,p.y]);line(c,pts,'#fff6df',11);line(c,pts,'#2a9ec9',6.5);
+ }else{c.setLineDash([8/scale,10/scale]);line(c,r.map(p=>[p.x,p.y]),'#4389a9',4/scale)}
+ c.restore()
+}
+function resize(){let r=canvas.getBoundingClientRect();vw=r.width;vh=r.height;pxRatio=Math.min(devicePixelRatio||1,2);canvas.width=vw*pxRatio;canvas.height=vh*pxRatio;zoom=clamp(Math.min(vw/770,vh/570),.55,1.12);if(vw<550)zoom=clamp(vw/620,.58,.85);
+ if(config.art||config.theme==='manhattan')zoom=Math.max(.60,vw/(config.ring?.baseW??W),vh/(config.ring?.baseH??H));
+ draw(0)
+}
+function cameraOffset(){
+ let hx=vw/2/zoom,hy=vh/2/zoom;
+ if(config.ring){
+  // Near the paper edge, allow a little tabletop to show so the bus
+  // doesn't disappear behind the centered arrows, counter or minimap.
+  const grow=d=>clamp((240-d)/145,0,1);
+  const side=Math.min(78,vw*.15)/zoom,upper=Math.min(112,vh*.17)/zoom,lower=Math.min(168,vh*.24)/zoom;
+  return {left:clamp(cam.x-hx,-side*grow(cam.x),Math.max(0,W-2*hx)+side*grow(W-cam.x)),
+   top:clamp(cam.y-hy,-upper*grow(cam.y),Math.max(0,H-2*hy)+lower*grow(H-cam.y))};
+ }
+ return {left:clamp(cam.x-hx,0,Math.max(0,W-2*hx)),
+  top:(config.art||config.theme==='manhattan')?clamp(cam.y-hy,0,Math.max(0,H-2*hy)):clamp(cam.y-hy,-Math.min(175,vh*.29)/zoom,Math.max(0,H-2*hy)+Math.min(85,vh*.12)/zoom)};
+}
+function drawMap(){mc.clearRect(0,0,360,260);mc.save();mc.scale(360/W,260/H);mc.fillStyle=config.palette[0];mc.fillRect(0,0,W,H);if(config.art)artMiniDistricts(mc);else if(config.theme==='holiday')holidayDistricts(mc,false);else if(config.theme==='manhattan')manhattanMiniDistricts(mc);for(let [u,v] of edges){let p=nodes[u],q=nodes[v];line(mc,edgePath(u,v).map(p=>[p.x,p.y]),'#8a938e',R)}drawRoute(mc,.2);for(let i=0;i<stops.length;i++){if(freeDrive||state.got.has(i))continue;let p=nodes[stops[i].node];ellipse(mc,p.x,p.y,35,35,config.theme==='holiday'?stops[i].color:'#e5826d','#984d43',6)}let s=nodes[school];rr(mc,s.x-35,s.y-35,70,70,5,'#5aa4b9','#407281',5);let p=position();let {left,top}=cameraOffset();mc.strokeStyle='#fff4d6';mc.lineWidth=8;const vx=Math.max(0,left),vy=Math.max(0,top);mc.strokeRect(vx,vy,Math.max(0,Math.min(W,left+vw/zoom)-vx),Math.max(0,Math.min(H,top+vh/zoom)-vy));mc.save();mc.translate(p.x,p.y);mc.rotate(p.angle??{E:0,W:Math.PI,N:-Math.PI/2,S:Math.PI/2}[state.dir]);poly(mc,[[48,0],[-28,-30],[-14,0],[-28,30]],'#ffd065','#805b26',5);mc.restore();mc.restore()}
+function draw(t){if(!state||!vw)return;let p=position();let {left:ox,top:oy}=cameraOffset();ctx.setTransform(pxRatio,0,0,pxRatio,0,0);ctx.fillStyle='#d9c69f';ctx.fillRect(0,0,vw,vh);ctx.save();ctx.scale(zoom,zoom);ctx.translate(-ox,-oy);ctx.fillStyle='#9c8868';ctx.fillRect(5,7,W,H);ctx.drawImage(land,0,0);drawRoute(ctx,1);let s=nodes[school];marker(ctx,s.x,s.y,'school',state.target===school,t);
+ for(let i=0;i<stops.length;i++){if(freeDrive||state.got.has(i))continue;let st=stops[i],q=nodes[st.node],isTarget=state.target===st.node;marker(ctx,q.x,q.y,'kid',isTarget,t);if(config.art||config.theme==='manhattan'){artChild(ctx,q,st,i,t)}else if(st.type){holidayCharacter(ctx,st.type,q.x+59,q.y-10,.94,Math.sin(t*3+i)*2);let labelWidth=Math.max(58,st.name.length*7+15);rr(ctx,q.x+59-labelWidth/2,q.y-119,labelWidth,20,4,'#fff1d1','#a68b65',1.5);text(ctx,st.name,q.x+59,q.y-109,13,'#684e39')}else{child(ctx,q.x+55,q.y-13,st.color,Math.sin(t*3+i)*2);let labelWidth=Math.max(52,st.name.length*7+12);rr(ctx,q.x+55-labelWidth/2,q.y-72,labelWidth,16,4,'#fff1d1','#a68b65',1.2);text(ctx,st.name,q.x+55,q.y-64,12,'#684e39')}}
  bus(ctx,p,t);ctx.restore();if(config.theme==='winter')drawSnow(ctx,t);drawGesture(ctx);drawMap()}
 function loop(time){
  const dt=Math.min(Math.max((time-last)/1000||0,0),.1);last=time;
@@ -391,15 +450,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)musicEl.pau
 updateSoundButtons();
 function loadLevel(n,free=false,initial=false){
  clearTimeout(winTimer);winTimer=null;hasDriven=!initial;
- cancelAll();freeDrive=free;configureMap(n);land.width=W;land.height=H;seed=555+n*79;
- if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else drawScenicLand();
+ cancelAll();freeDrive=free;configureMap(n);document.getElementById('game').dataset.theme=config.theme;land.width=W;land.height=H;seed=555+n*79;
+ if(config.art)drawArtLand();else if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else if(config.theme==='manhattan')drawManhattanLand();else drawScenicLand();
  dots.innerHTML=free?'':stops.map(s=>s.type?'<i class="kid-dot holiday-dot" title="'+s.name+'" style="--kid:'+s.color+'">'+s.symbol+'</i>':'<i class="kid-dot" style="--kid:'+s.color+'"></i>').join('');
  document.getElementById('driveTip').textContent=free?'Explore at your own pace!':'Follow the blue crayon trail to your next stop!';
  document.getElementById('kidsLegend').hidden=free;document.getElementById('pickupLabel').textContent=config.theme==='holiday'?'Friends':'Kids';
- hintPending=true;reset();closeLevelBook();updateLevelCards();
+ hintPending=true;reset();resize();closeLevelBook();updateLevelCards();
 }
 // These previews use the same map data and papercraft renderer as the drive.
 function drawHomeBus(c,w,h){
+ if(nyPiece(c,'east',w/2,h/2,w*.92,h*.88))return;
  c.save();c.scale(w/190,h/128);c.translate(8,5);
  ellipse(c,90,107,74,9,'#8e765342',null);
  rr(c,10,33,146,60,10,'#b77e35','#805c36',2.5);
@@ -415,18 +475,24 @@ function drawHomeBus(c,w,h){
  crayon(c,18,29,109,5,'#fff3b6b0',30);c.restore();
 }
 function drawLandmark(c,l){
- c.clearRect(0,0,150,120);c.save();c.translate(73,104);c.scale(.9,.9);
+ c.clearRect(0,0,150,120);
+ if(l.art&&l.stamp&&nyReady(sceneImages[l.art])){
+  const img=sceneImages[l.art],[x,y,w,h]=l.stamp,scale=img.naturalWidth/1000;
+  c.save();c.beginPath();c.roundRect(5,10,140,102,14);c.clip();c.drawImage(img,x*scale,y*scale,w*scale,h*scale,5,10,140,102);c.restore();return;
+ }
+ c.save();c.translate(73,104);c.scale(.9,.9);
  if(l.theme==='suburb'){tree(c,-46,3,.75,2);building(c,11,-3,89,60,'#dd9c83','#b77560')}
  else if(l.theme==='farm'){c.scale(.75,.75);barn(c,-10,-20);sheep(c,39,10)}
  else if(l.theme==='forest'){pine(c,-38,0,1);pine(c,9,-5,1.17);pine(c,45,4,.8);ellipse(c,0,2,38,9,'#82b9c0','#628b91',2)}
  else if(l.theme==='city'){c.scale(.84,.84);shop(c,-4,-5,'','#e0c383','#739ba1');flower(c,54,14,'#d78c78')}
+ else if(l.theme==='manhattan'){manhattanStamp(c)}
  else if(l.theme==='holiday'){holidayCharacter(c,'santa',-35,0,.82);holidayCharacter(c,'pumpkin',4,0,.76);holidayCharacter(c,'bunny',43,2,.79)}
  else{pine(c,-28,0,1.0,true);snowman(c,23,-2,1.58)}
  c.restore()
 }
 function drawActualPreview(c,n){
  configureMap(n);land.width=W;land.height=H;seed=555+n*79;
- if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else drawScenicLand();
+ if(config.art)drawArtLand();else if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else if(config.theme==='manhattan')drawManhattanLand();else drawScenicLand();
  const w=760,h=500,scale=Math.min(w/W,h/H),x=(w-W*scale)/2,y=(h-H*scale)/2;
  c.fillStyle=config.palette[0];c.fillRect(0,0,w,h);
  // preserve the entire neighborhood, not a cropped image
@@ -489,4 +555,23 @@ document.getElementById('winHome').onclick=openLevelBook;
 modeBox.addEventListener('change',updateLevelCards);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&bookOpen){if(!homeSettings.hidden)toggleSettings(false);else if(hasDriven&&!state.done)closeLevelBook()}});
 window.addEventListener('resize',()=>{resize();requestAnimationFrame(paintTrail)});
-createLevelCards();loadLevel(0,false,true);resize();hintPending=true;openLevelBook();startMusic();requestAnimationFrame(loop);
+// Wait briefly for the local artwork, with a fully drawn fallback if it is missing.
+function bootGame(){createLevelCards();loadLevel(0,false,true);resize();hintPending=true;openLevelBook();startMusic();requestAnimationFrame(loop)}
+let booted=false;function bootOnce(){if(booted)return;booted=true;bootGame()}
+const artwork=[nyScene,nyPlaypieces,nyAtlas,kidAtlas,holidayAtlas,...Object.values(sceneImages)].filter(Boolean);
+function bootWhenReady(){if(artwork.every(img=>img.complete))bootOnce()}
+// If a slow phone reaches the fallback first, replace it as each image
+// arrives without resetting the player's trip or completed pickups.
+function refreshArrivingArt(img){
+ const idx=LEVELS.findIndex(l=>sceneImages[l.art]===img||(l.theme==='manhattan'&&img===nyScene));
+ if(img===nyPlaypieces){const c=document.getElementById('homeBus').getContext('2d');c.clearRect(0,0,190,128);drawHomeBus(c,190,128)}
+ if(img===nyAtlas){const i=LEVELS.findIndex(l=>l.theme==='manhattan');drawLandmark(levelCards[i].querySelector('.landmark').getContext('2d'),LEVELS[i])}
+ if(idx<0)return;
+ const activeLevel=level,card=levelCards[idx];
+ drawActualPreview(card.querySelector('.level-map').getContext('2d'),idx);
+ drawLandmark(card.querySelector('.landmark').getContext('2d'),LEVELS[idx]);
+ configureMap(activeLevel);land.width=W;land.height=H;
+ if(config.art)drawArtLand();else drawManhattanLand();
+}
+for(const img of artwork){img.addEventListener('load',()=>{if(booted)refreshArrivingArt(img);else bootWhenReady()},{once:true});img.addEventListener('error',bootWhenReady,{once:true})}
+bootWhenReady();setTimeout(bootOnce,10000);

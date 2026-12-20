@@ -43,8 +43,10 @@
   .bottom .controls{grid-column:2;justify-self:center}
   .bottom .actions{grid-column:3;justify-self:end}
 }
+/* The Manhattan bus starts centered; keep instructions above it instead of covering it. */
+#game[data-theme="manhattan"] #steerHint{top:32%}
 </style>
-<link rel="stylesheet" href="home.css?v=9"></head>
+<link rel="stylesheet" href="home.css?v=14"></head>
 <body><main id="game" aria-label="Paper Town School Bus driving game">
 <canvas id="world" aria-label="Papercraft neighborhood driving map. Swipe or drag to steer the bus."></canvas>
 <section class="hud paper" id="passengerHud" aria-label="Passenger progress"><div class="progress"><div class="dots" id="dots"></div><b id="count" aria-live="polite">0 / 5 kids</b></div><div class="sr-only" id="objective">Pick up all five kids, then head to school!</div></section>
@@ -57,7 +59,7 @@
   <header class="home-header">
    <div class="home-brand"><canvas id="homeBus" width="190" height="128" aria-hidden="true"></canvas><h2 id="bookTitle" tabindex="-1">Your school bus<br><span>adventures</span></h2></div>
    <div class="home-actions">
-    <div class="sticker-total" id="stickerTotal" aria-label="Stickers earned">★ 0 / 6</div>
+    <div class="sticker-total" id="stickerTotal" aria-label="Stickers earned">★ 0 / 7</div>
     <button type="button" class="home-tool" id="bookSound" aria-label="Toggle sound">♫</button>
     <button type="button" class="home-tool settings-toggle" id="settingsBtn" aria-label="Game settings" aria-expanded="false"><span aria-hidden="true">⚙</span><small>Settings</small></button>
    </div>
@@ -72,6 +74,6 @@
   <button type="button" class="home-resume" id="closeBook" aria-label="Continue current drive" hidden><span aria-hidden="true">▶</span> Continue driving</button>
  </div>
 </div>
-<audio id="music" src="paper-town-lofi.wav" loop preload="auto"></audio>
+<img id="manhattanScene" src="manhattan-scene.webp" alt="" hidden><img id="manhattanPlaypieces" src="manhattan-playpieces.webp" alt="" hidden><img id="manhattanAtlas" src="manhattan-landmarks.png" alt="" hidden><img id="art-suburb" src="suburb-scene.webp" alt="" hidden><img id="art-farm" src="farm-scene.webp" alt="" hidden><img id="art-forest" src="forest-scene.webp" alt="" hidden><img id="art-city" src="city-scene.webp" alt="" hidden><img id="art-winter" src="winter-scene.webp" alt="" hidden><img id="art-holiday" src="holiday-scene.webp" alt="" hidden><img id="kidAtlas" src="kids-playpieces.webp" alt="" hidden><img id="holidayAtlas" src="holiday-playpieces.webp" alt="" hidden><audio id="music" src="paper-town-lofi.wav" loop preload="auto"></audio>
 </main>
-<script src="levels.js?v=12"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="game.js?v=12"></script></body></html>
+<script src="levels.js?v=17"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="manhattan.js?v=17"></script><script src="game.js?v=17"></script></body></html>
