@@ -173,7 +173,42 @@ function bfs(start,target){
  return [];
 }
 function routeDistance(route){return route.length?route.slice(1).reduce((sum,n,i)=>sum+edgeLength(route[i],n),0):Infinity}
-function updateObjective(){if(isZoo()){zooUpdateObjective();return}if(freeDrive){state.target=null;state.route=[];objective.textContent=isAtlantis()?'Explore Atlantis at your own pace!':'Take any road and explore!';count.textContent='Free drive';return}let available=stops.filter((s,i)=>!state.got.has(i));let start=state.from==null?state.node:(state.t>.5?state.to:state.from);if(!available.length){state.target=school;state.route=bfs(start,school);objective.textContent=isAtlantis()?'Everyone is aboard! Swim to the royal palace.':config.theme==='holiday'?'All holiday friends aboard! Drive to Holiday School.':'Everyone is aboard! Drive to the front of the school.'}else{available.sort((a,b)=>routeDistance(bfs(start,a.node))-routeDistance(bfs(start,b.node)));state.target=available[0].node;state.route=bfs(start,state.target);objective.textContent='Next stop: '+available[0].name+'! Follow the blue trail.'}count.textContent=state.got.size+' / '+stops.length+(isAtlantis()?' riders':config.theme==='holiday'?' friends':' kids');[...dots.children].forEach((e,i)=>e.classList.toggle('on',state.got.has(i)))}
+// Each progress portrait is a miniature copy of the actual roadside sprite.
+// A blue ring identifies the next pickup; a check identifies collected riders.
+function drawPassengerPortraits(){
+ if(isZoo()||freeDrive)return;
+ [...dots.children].forEach((el,i)=>{
+  const cv=el.querySelector('canvas');if(!cv||!stops[i])return;
+  const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+  const s=stops[i];
+  if(isAtlantis()){
+   if(!atlSprite(c,s.sprite,cv.width/2,cv.height-3,51,60,s.dx<0,'bottom'))text(c,'🧜',cv.width/2,cv.height/2,43);
+  }else drawPassengerFigure(c,s,i,cv.width/2,cv.height-3,.57,(config.kidOffsets?.[i]?.[0]??0)<0);
+ });
+}
+function buildPassengerRoster(){
+ dots.replaceChildren();if(freeDrive)return;
+ for(const [i,s] of stops.entries()){
+  const el=document.createElement('i');el.title=s.name;
+  if(isZoo()){
+   el.className='kid-dot zoo-dot';el.setAttribute('aria-hidden','true');
+   el.style.setProperty('--kid',s.color);
+  }else{
+   el.className='kid-dot passenger-portrait';el.setAttribute('role','img');el.setAttribute('aria-label',s.name+' waiting');
+   const cv=document.createElement('canvas');cv.width=56;cv.height=66;cv.setAttribute('aria-hidden','true');el.append(cv);
+  }
+  dots.append(el);
+ }
+ drawPassengerPortraits();
+}
+function syncPassengerRoster(){
+ [...dots.children].forEach((el,i)=>{
+  const collected=state.got.has(i),next=!collected&&state.target===stops[i]?.node;
+  el.classList.toggle('on',collected);el.classList.toggle('next',next);
+  el.setAttribute('aria-label',stops[i].name+(collected?' aboard':next?' — next pickup':' waiting'));
+ });
+}
+function updateObjective(){if(isZoo()){zooUpdateObjective();return}if(freeDrive){state.target=null;state.route=[];objective.textContent=isAtlantis()?'Explore Atlantis at your own pace!':'Take any road and explore!';count.textContent='Free drive';return}let available=stops.filter((s,i)=>!state.got.has(i));let start=state.from==null?state.node:(state.t>.5?state.to:state.from);if(!available.length){state.target=school;state.route=bfs(start,school);objective.textContent=isAtlantis()?'Everyone is aboard! Swim to the royal palace.':config.theme==='holiday'?'All holiday friends aboard! Drive to Holiday School.':'Everyone is aboard! Drive to the front of the school.'}else{available.sort((a,b)=>routeDistance(bfs(start,a.node))-routeDistance(bfs(start,b.node)));state.target=available[0].node;state.route=bfs(start,state.target);objective.textContent='Next stop: '+available[0].name+'! Follow the blue trail.'}count.textContent=state.got.size+' / '+stops.length+(isAtlantis()?' riders':config.theme==='holiday'?' friends':' kids');syncPassengerRoster()}
 function notify(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),2200)}
 function chime(win=false){if(muted||(isFarmPilot()&&!farmPrefs.effects))return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume();[523,659,784,...(win?[1047]:[])].forEach((freq,i)=>{let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.11;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.10*(isFarmPilot()?farmPrefs.effects/100:1),t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.23);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.25)})}catch(e){}}
 function arrive(n){if(isZoo()){zooArrive(n);return}if(freeDrive)return;for(let i=0;i<stops.length;i++)if(stops[i].node===n&&!state.got.has(i)){state.got.add(i);if(isFarmPilot())farmBoard(i);notify(stops[i].name+(isAtlantis()?' is on the turtle!':' is on the bus!'));chime()}if(n===school&&state.got.size===stops.length){state.done=true;inputs.clear();active=null;gesture=null;showInput();if(isFarmPilot()){farmClearTrip();farmFinish();}else{completeLevel();modal.classList.add('show');chime(true);document.getElementById('winHome').focus()}}updateObjective()}
@@ -542,7 +577,7 @@ function loadLevel(n,free=false,initial=false){
  clearTimeout(winTimer);winTimer=null;hasDriven=!initial;
  cancelAll();restoreAtlantisButtons();freeDrive=free;configureMap(n);document.getElementById('game').dataset.theme=config.theme;land.width=W;land.height=H;seed=555+n*79;
  if(isZoo())drawZooLand();else if(isAtlantis())drawAtlantisLand();else if(isFarmPilot())drawFarmLand();else if(config.art)drawArtLand();else if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else if(config.theme==='manhattan')drawManhattanLand();else drawScenicLand();
- dots.innerHTML=free?'':isAtlantis()?stops.map(s=>'<i class="kid-dot atlantis-dot" aria-hidden="true" title="'+s.name+'" style="--kid:'+s.color+'"></i>').join(''):isZoo()?stops.map(s=>'<i class="kid-dot zoo-dot" aria-hidden="true" title="'+s.name+'" style="--kid:'+s.color+'"></i>').join(''):stops.map(s=>s.type?'<i class="kid-dot holiday-dot" title="'+s.name+'" style="--kid:'+s.color+'">'+s.symbol+'</i>':'<i class="kid-dot" style="--kid:'+s.color+'"></i>').join('');
+ buildPassengerRoster();
  document.getElementById('driveTip').textContent=free?'Explore at your own pace!':isZoo()?'Find an animal, then guide it home!':isAtlantis()?'Follow the blue current through the winding reef channels!':'Follow the blue crayon trail to your next stop!';
  document.getElementById('kidsLegend').hidden=free;document.getElementById('pickupLabel').textContent=isZoo()?'Animals':isAtlantis()?'Merfolk':config.theme==='holiday'?'Friends':'Kids';
  document.getElementById('vehicleLabel').textContent=isZoo()?'Cart':isAtlantis()?'Turtle':'Bus';document.getElementById('destinationLabel').textContent=isZoo()?'Home':isAtlantis()?'Palace':'School';document.getElementById('mapHeading').textContent=isZoo()?'ZOO MAP':isAtlantis()?'OCEAN MAP':'TOWN MAP';
@@ -661,6 +696,7 @@ function bootWhenReady(){if(artwork.every(img=>img.complete))bootOnce()}
 // If a slow phone reaches the fallback first, replace it as each image
 // arrives without resetting the player's trip or completed pickups.
 function refreshArrivingArt(img){
+ if([nyPlaypieces,kidAtlas,holidayAtlas,atlantisAtlas].includes(img))drawPassengerPortraits();
  const idx=LEVELS.findIndex(l=>sceneImages[l.art]===img||(l.theme==='manhattan'&&img===nyScene)||(l.theme==='zoo'&&img===zooAtlas)||(l.theme==='atlantis'&&(img===atlantisAtlas||img===atlantisLife))||(l.theme==='farm'&&img===farmAtlas));
  if(img===nyPlaypieces){const c=document.getElementById('homeBus').getContext('2d');c.clearRect(0,0,190,128);drawHomeBus(c,190,128)}
  if(img===nyAtlas){const i=LEVELS.findIndex(l=>l.theme==='manhattan');drawLandmark(levelCards[i].querySelector('.landmark').getContext('2d'),LEVELS[i])}

@@ -35,11 +35,8 @@ function manhattanPickup(c,x,y,highlight,t){
 const nyGirls=new Set(['Lyla','Averie','Kya','Daisy','Olivia','Lilley','Penny','Sophie','Violet','Sarah']);
 function manhattanChild(c,q,st,i,t){
  const [dx,dy]=config.kidOffsets?.[i]??[58,-10],x=q.x+dx,y=q.y+dy;
- const type=nyGirls.has(st.name)?(Math.floor(i/2)%2?'girlB':'girlA'):'boy';
  const bob=Math.sin(t*3+i)*1.5;
- if(!nyPiece(c,type,x,y+bob,73,97,dx<0,'bottom')){
-  child(c,x,y,st.color,bob);
- }
+ drawPassengerFigure(c,st,i,x,y+bob,1,dx<0);
  const labelWidth=Math.max(60,st.name.length*8+15);
  let labelY=y-109;
  if(labelY<12)labelY=y+12;
@@ -96,18 +93,56 @@ function atlasPiece(c,img,col,row,cols,x,y,maxW,maxH,flip=false,anchor='bottom')
  c.drawImage(img,col*sw,row*sh,sw,sh,-w/2,anchor==='bottom'?-h:-h/2,w,h);
  c.restore();return true;
 }
+// Resolve each rider to ONE artwork identity. Roadside, boarding,
+// in-bus windows, unloading and progress portraits all use this resolver.
+function passengerAppearance(st,i,theme=config.theme){
+ if(st.type){
+  const n=holidayTypes.indexOf(st.type);
+  if(n>=0)return {image:holidayAtlas,col:n%4,row:Math.floor(n/4),cols:4,w:105,h:107};
+ }
+ const girl=nyGirls.has(st.name),n=(girl?extraGirls:extraBoys).indexOf(st.name);
+ let type;
+ if(theme==='manhattan')type=girl?(Math.floor(i/2)%2?'girlB':'girlA'):'boy';
+ else if(st.name==='Averie'||st.name==='Asher'||n<0)type=girl?'girlA':'boy';
+ else if(n%4===0)type=girl?'girlB':'boy';
+ if(type)return {image:nyPlaypieces,type,w:73,h:97};
+ return {image:kidAtlas,col:n%3,row:girl?1:0,cols:3,w:93,h:104};
+}
+function drawPassengerFigure(c,st,i,x,y,size=1,flip=false){
+ const a=passengerAppearance(st,i);
+ const ok=a.type?nyPiece(c,a.type,x,y,a.w*size,a.h*size,flip,'bottom'):
+  atlasPiece(c,a.image,a.col,a.row,a.cols,x,y,a.w*size,a.h*size,flip);
+ if(!ok){
+  c.save();c.translate(x,y);c.scale((flip?-1:1)*size,size);
+  if(st.type)holidayCharacter(c,st.type,0,0,.9,0);else child(c,0,0,st.color,0);
+  c.restore();
+ }
+}
+// Crop the head from the exact same source artwork, never a generic face.
+// Coordinates reference the original 1536 × 1024 sprite sheets.
+const NY_HEADS={boy:[105,541,260,214],girlA:[614,538,314,220],girlB:[1111,536,292,222]};
+const KID_HEADS=[
+ [[112,14,260,228],[607,14,258,228],[1114,14,265,228]],
+ [[80,526,300,226],[596,534,276,230],[1105,534,268,224]]
+];
+function drawPassengerHead(c,st,i,x,y,w,h,flip=false){
+ const a=passengerAppearance(st,i),rect=a.type?NY_HEADS[a.type]:a.image===kidAtlas?KID_HEADS[a.row][a.col]:null;
+ c.save();c.translate(x,y);
+ c.beginPath();c.roundRect(-w/2,-h/2,w,h,2);c.clip();
+ if(rect&&nyReady(a.image)){
+  const [sx,sy,sw,sh]=rect,k=Math.min(w/sw,h/sh),dw=sw*k,dh=sh*k;
+  if(flip)c.scale(-1,1);
+  const rx=a.image.naturalWidth/1536,ry=a.image.naturalHeight/1024;
+  c.drawImage(a.image,sx*rx,sy*ry,sw*rx,sh*ry,-dw/2,-dh/2,dw,dh);
+ }else{
+  const k=h/26;c.scale(k,k);drawPassengerFigure(c,st,i,0,36,1,flip);
+ }
+ c.restore();
+}
 function artChild(c,q,st,i,t){
  if(config.theme==='manhattan'){manhattanChild(c,q,st,i,t);return}
  const [dx,dy]=config.kidOffsets?.[i]??[58,-10],x=q.x+dx,y=q.y+dy,bob=Math.sin(t*3+i)*1.5;
- let ok=false;
- if(st.type){let n=holidayTypes.indexOf(st.type);if(n>=0)ok=atlasPiece(c,holidayAtlas,n%4,Math.floor(n/4),4,x,y+bob,105,107,dx<0)}
- else{
-  let girl=nyGirls.has(st.name),n=(girl?extraGirls:extraBoys).indexOf(st.name);
-  if(st.name==='Averie'||st.name==='Asher'||n<0){ok=nyPiece(c,girl?'girlA':'boy',x,y+bob,73,97,dx<0,'bottom')}
-  else if(n%4===0){ok=nyPiece(c,girl?'girlB':'boy',x,y+bob,73,97,dx<0,'bottom')}
-  else ok=atlasPiece(c,kidAtlas,n%3,girl?1:0,3,x,y+bob,93,104,dx<0);
- }
- if(!ok){if(st.type)holidayCharacter(c,st.type,x,y,.9,bob);else child(c,x,y,st.color,bob)}
+ drawPassengerFigure(c,st,i,x,y+bob,1,dx<0);
  const labelWidth=Math.max(60,st.name.length*8+15);
  let labelY=y-111;if(labelY<12)labelY=y+12;
  rr(c,x-labelWidth/2,labelY-9,labelWidth,19,4,'#fff1d1','#a68b65',1.3);
