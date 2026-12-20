@@ -57,6 +57,10 @@
 #game[data-theme="zoo"] #passengerHud .dots{padding-top:0;flex-wrap:wrap}
 @media(min-width:701px) and (min-height:481px){#game[data-theme="zoo"] #passengerHud{max-width:min(330px,calc(100% - 240px))}}
 @media(max-width:700px){#passengerHud .zoo-dot{width:22px;height:22px}.map-head .map-name{font-size:inherit}}
+#game[data-theme="atlantis"] #steerHint{top:33%}
+#game[data-theme="atlantis"] .dir.no-lane{opacity:.5}
+#passengerHud .atlantis-dot{width:18px;height:20px;border-radius:40% 40% 50% 50%;clip-path:polygon(22% 0,78% 0,90% 27%,77% 45%,63% 65%,100% 99%,51% 84%,12% 99%,33% 64%,14% 44%,8% 27%);background:#b49b79;box-shadow:none;opacity:.65;transform:none}
+#passengerHud .atlantis-dot:before{display:none}#passengerHud .atlantis-dot.on{background:var(--kid);opacity:1}
 </style>
 <link rel="stylesheet" href="home.css?v=19"></head>
 <body><main id="game" aria-label="Paper Town School Bus driving game">
@@ -86,6 +90,6 @@
   <button type="button" class="home-resume" id="closeBook" aria-label="Continue current drive" hidden><span aria-hidden="true">▶</span> Continue driving</button>
  </div>
 </div>
-<img id="manhattanScene" src="manhattan-scene.webp" alt="" hidden><img id="manhattanPlaypieces" src="manhattan-playpieces.webp" alt="" hidden><img id="manhattanAtlas" src="manhattan-landmarks.png" alt="" hidden><img id="art-suburb" src="suburb-scene.webp" alt="" hidden><img id="art-farm" src="farm-scene.webp" alt="" hidden><img id="art-forest" src="forest-scene.webp" alt="" hidden><img id="art-city" src="city-scene.webp" alt="" hidden><img id="art-winter" src="winter-scene.webp" alt="" hidden><img id="art-holiday" src="holiday-scene.webp" alt="" hidden><img id="kidAtlas" src="kids-playpieces.webp" alt="" hidden><img id="holidayAtlas" src="holiday-playpieces.webp" alt="" hidden><img id="art-zoo" src="zoo-scene.webp" alt="" hidden><img id="zooAtlas" src="zoo-playpieces.webp" alt="" hidden><img id="zooRearCart" src="zoo-cart-rear.webp" alt="" hidden><audio id="music" src="quiet-quest.mp3" loop preload="none"></audio>
+<img id="manhattanScene" src="manhattan-scene.webp" alt="" hidden><img id="manhattanPlaypieces" src="manhattan-playpieces.webp" alt="" hidden><img id="manhattanAtlas" src="manhattan-landmarks.png" alt="" hidden><img id="art-suburb" src="suburb-scene.webp" alt="" hidden><img id="art-farm" src="farm-scene.webp" alt="" hidden><img id="art-forest" src="forest-scene.webp" alt="" hidden><img id="art-city" src="city-scene.webp" alt="" hidden><img id="art-winter" src="winter-scene.webp" alt="" hidden><img id="art-holiday" src="holiday-scene.webp" alt="" hidden><img id="kidAtlas" src="kids-playpieces.webp" alt="" hidden><img id="holidayAtlas" src="holiday-playpieces.webp" alt="" hidden><img id="art-zoo" src="zoo-scene.webp" alt="" hidden><img id="zooAtlas" src="zoo-playpieces.webp" alt="" hidden><img id="zooRearCart" src="zoo-cart-rear.webp" alt="" hidden><img id="art-atlantis" src="atlantis-organic.webp" alt="" hidden><img id="atlantisLife" src="atlantis-life.webp" alt="" hidden><img id="atlantisAtlas" src="atlantis-atlas.webp" alt="" hidden><audio id="music" src="quiet-quest.mp3" loop preload="none"></audio>
 </main>
-<script src="levels.js?v=17"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="manhattan.js?v=17"></script><script src="zoo.js?v=20"></script><script src="game.js?v=21"></script></body></html>
+<script src="levels.js?v=17"></script><script src="scenery.js?v=5"></script><script src="holiday.js?v=9"></script><script src="manhattan.js?v=17"></script><script src="zoo.js?v=20"></script><script src="atlantis.js?v=6"></script><script src="game.js?v=25"></script></body></html>
