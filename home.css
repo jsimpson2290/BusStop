@@ -148,3 +148,7 @@
 @media(max-width:760px) and (min-height:481px){
  [data-layout="trail"] .level-card:nth-of-type(9){grid-column:1;grid-row:5}
 }
+/* Tenth adventure: a centered, sky-colored final card. */
+.level-card:nth-of-type(10){--accent:#9977b8;--card:#e7dff7}
+@media(min-width:761px) and (min-height:481px){[data-layout="trail"] .level-card:nth-of-type(10){grid-column:3;grid-row:4}}
+@media(max-width:760px) and (min-height:481px){[data-layout="trail"] .level-card:nth-of-type(10){grid-column:2;grid-row:5;justify-self:stretch;width:100%}}
