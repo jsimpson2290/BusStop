@@ -182,6 +182,7 @@ function drawWinterAtmosphere(c,t){
  c.restore();
 }
 function winterDrawBus(c,p,t){
+ if(drawStandardBlenderBus(c,p,t,{motion:winterMotion(),heading:winterHeading,color:winterPrefs.bus,altFilter:'hue-rotate(160deg) saturate(.88)'})){winterHeading=p.angle??winterHeading??{N:-Math.PI/2,S:Math.PI/2,E:0,W:Math.PI}[state.dir];return;}
  const moving=state.from!=null&&active,heading=p.angle??winterHeading??{N:-Math.PI/2,S:Math.PI/2,E:0,W:Math.PI}[state.dir];
  winterHeading=heading;const vertical=Math.abs(Math.sin(heading))>.72,dir=vertical?(Math.sin(heading)>0?'S':'N'):(Math.cos(heading)>0?'E':'W'),type=dir==='N'?'north':dir==='S'?'south':'east';
  const bob=winterMotion()&&moving?Math.sin(t*13)*1.5:0,rot=vertical?heading-(dir==='N'?-Math.PI/2:Math.PI/2):heading-(dir==='W'?Math.PI:0);

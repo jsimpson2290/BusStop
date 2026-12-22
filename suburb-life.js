@@ -123,6 +123,7 @@ function suburbGlow(c,x,y,r,color,alpha){
  c.save();c.globalAlpha=alpha;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore();
 }
 function suburbDrawBus(c,p,t){
+ if(drawStandardBlenderBus(c,p,t,{motion:suburbMotion(),heading:suburbHeading,color:suburbPrefs.bus,altFilter:'hue-rotate(160deg) saturate(.88)'})){suburbHeading=p.angle??suburbHeading??{N:-Math.PI/2,S:Math.PI/2,E:0,W:Math.PI}[state.dir];return;}
  const moving=state.from!=null&&active,heading=p.angle??suburbHeading??{N:-Math.PI/2,S:Math.PI/2,E:0,W:Math.PI}[state.dir];
  suburbHeading=heading;const vertical=Math.abs(Math.sin(heading))>.72,dir=vertical?(Math.sin(heading)>0?'S':'N'):(Math.cos(heading)>0?'E':'W'),type=dir==='N'?'north':dir==='S'?'south':'east';
  const bob=suburbMotion()&&moving?Math.sin(t*13)*1.5:0,rot=vertical?heading-(dir==='N'?-Math.PI/2:Math.PI/2):heading-(dir==='W'?Math.PI:0);
