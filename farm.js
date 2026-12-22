@@ -141,9 +141,11 @@ function farmBlenderBus(c,dir,w,h,anim){
  }
  if(anim){
    // Window centers in normalized cropped sprite space; side and diagonal views.
-   const windows={0:[[.19,.65],[.30,.65],[.41,.65],[.52,.65],[.63,.65]],4:[[.81,.65],[.70,.65],[.59,.65],[.48,.65],[.37,.65]],1:[[.24,.54],[.33,.60],[.42,.66]],3:[[.76,.54],[.67,.60],[.58,.66]],5:[[.70,.60],[.60,.66],[.50,.72]],7:[[.30,.60],[.40,.66],[.50,.72]]};
+   const windows={0:[[.19,.65],[.30,.65],[.41,.65],[.52,.65],[.63,.65]],4:[[.81,.65],[.70,.65],[.59,.65],[.48,.65],[.37,.65]]};
+   // Detect actual blue glass pixels per rendered angle and clip riders to them.
+   if(!s.glassMask){const cv=document.createElement('canvas');cv.width=s.w;cv.height=s.h;const cx=cv.getContext('2d');cx.drawImage(s.img,s.l,s.t,s.w,s.h,0,0,s.w,s.h);const im=cx.getImageData(0,0,s.w,s.h);for(let j=0;j<im.data.length;j+=4){const r=im.data[j],g=im.data[j+1],b=im.data[j+2];im.data[j+3]=(b>r*1.22&&g>r*1.12&&b>55&&im.data[j+3]>200)?255:0;}cx.putImageData(im,0,0);s.glassMask=cv;}
    const slots=windows[dir]||[];
-   for(let j=0;j<Math.min(slots.length,anim.riders.length);j++){const [u,v]=slots[j],x=(u-.5)*dw,y=(v-.5)*dh;const i=anim.riders[j];c.save();c.beginPath();c.rect(x-6,y-6,12,12);c.clip();drawPassengerHead(c,stops[i],i,x,y,12,13,dir===4);c.restore()}
+   if(slots.length&&anim.riders.length){const cv=document.createElement('canvas');cv.width=s.w;cv.height=s.h;const cx=cv.getContext('2d');cx.scale(1/k,1/k);cx.translate(dw/2,dh/2);for(let j=0;j<Math.min(slots.length,anim.riders.length);j++){const [u,v]=slots[j],x=(u-.5)*dw,y=(v-.5)*dh;const i=anim.riders[j];drawPassengerHead(cx,stops[i],i,x,y,12,13,dir===4);}cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='destination-in';cx.drawImage(s.glassMask,0,0);c.drawImage(cv,-dw/2,-dh/2,dw,dh);}
    if(anim.boarding){
      const side=dir===0||dir===1||dir===7?1:dir===4||dir===3||dir===5?-1:0;
      const x=side*dw*.24,y=dh*.20;
