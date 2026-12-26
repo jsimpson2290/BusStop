@@ -691,6 +691,20 @@ const worldSettings=document.getElementById('worldSettings');
 const worldPanels={farm:'farmPilotSettings',city:'cityPilotSettings',wood:'woodPilotSettings',fest:'festPilotSettings',winter:'winterPilotSettings',suburb:'suburbPilotSettings',town:'townPilotSettings',cloud:'cloudPilotSettings'};
 function showWorldSettings(value){for(const [key,id] of Object.entries(worldPanels))document.getElementById(id).hidden=key!==value;worldSettings.value=value;}
 worldSettings.addEventListener('change',()=>showWorldSettings(worldSettings.value));
+const sharedSettingsKeys=['Time','Music','Ambient','Effects','Motion'];
+const sharedSettingsWorlds=Object.keys(worldPanels);
+function syncSharedSettings(){
+ const source=worldSettings.value;
+ for(const key of sharedSettingsKeys){
+  const from=document.getElementById(source+key);if(!from)continue;
+  for(const world of sharedSettingsWorlds){
+   const to=document.getElementById(world+key);if(!to||to===from)continue;
+   if(to.type==='checkbox')to.checked=from.checked;else to.value=from.value;
+   to.dispatchEvent(new Event('input'));
+  }
+ }
+}
+document.getElementById('saveGlobalSettings').onclick=()=>{syncSharedSettings();toggleSettings(false);settingsBtn.focus()};
 function toggleSettings(open){homeSettings.hidden=!open;settingsBtn.setAttribute('aria-expanded',String(open));if(open)showWorldSettings(({farm:'farm',manhattan:'city',forest:'wood',holiday:'fest',winter:'winter',suburb:'suburb',city:'town',cloud:'cloud'})[config.theme]||worldSettings.value);}
 settingsBtn.onclick=()=>toggleSettings(homeSettings.hidden);
 document.getElementById('closeSettings').onclick=()=>{toggleSettings(false);settingsBtn.focus()};
