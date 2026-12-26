@@ -301,7 +301,7 @@ function drawStandardBlenderBus(c,p,t,opts){
  const ok=farmBlenderBus(c,spriteIndex,134,121,{moving,t,heading,boarding:performance.now()/1000<standardDoorUntil,riders:[...state.got].slice(-5)});
  c.restore();return ok;
 }
-function bus(c,p,t){if((config.art||config.theme==='manhattan')&&manhattanBus(c,p,state.dir))return;let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
+function bus(c,p,t){if(drawStandardBlenderBus(c,p,t,{color:'yellow',motion:!farmReduced?.matches}))return;if((config.art||config.theme==='manhattan')&&manhattanBus(c,p,state.dir))return;let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
  rr(c,-35,-14+5,74,35,9,'#514b36a0',null);for(let x of [-21,23]){rr(c,x-6,-21,13,8,3,'#434740','#292e2b',1);rr(c,x-6,13,13,8,3,'#434740','#292e2b',1)}
  rr(c,-37,-17,74,34,7,'#df9e2c','#76582f',2.4);rr(c,-34,-13,68,26,5,'#f6ca4b','#b77e2e',2);rr(c,24,-12,9,24,3,'#5d9da9','#547077',1.5);rr(c,-31,-12,7,24,2,'#c7d8cc','#7f8f78',1);for(let i=0;i<5;i++){rr(c,-19+i*8,-16,6,6,1.3,'#76a6ad','#617c79',1);rr(c,-19+i*8,10,6,6,1.3,'#76a6ad','#617c79',1)}line(c,[[-33,-8],[22,-8]],'#ac782f',1.8);line(c,[[-33,8],[22,8]],'#ac782f',1.8);c.save();if(state.dir==='W'||state.dir==='N')c.rotate(Math.PI);text(c,'SCHOOL BUS',0,0,8,'#695126');c.restore();ellipse(c,34,-12,3,3,'#fff2bb');ellipse(c,34,12,3,3,'#fff2bb');ellipse(c,-35,-11,3,3,'#c76552');ellipse(c,-35,11,3,3,'#c76552');c.restore()}
 function routePoints(){
