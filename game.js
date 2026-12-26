@@ -647,9 +647,9 @@ function drawActualPreview(c,n){
  if(isZoo()){drawZooPreview(c);return}
  if(isAtlantis()){drawAtlantisLand();drawAtlantisPreview(c);return}
  if(isFarmPilot())drawFarmLand();else if(isWoodPilot())drawWoodLand();else if(isFestPilot())drawFestLand();else if(isWinterPilot())drawWinterLand();else if(isSuburbPilot())drawSuburbLand();else if(isTownPilot())drawTownLand();else if(isCloudPilot()){drawCloudLand();cloudDrawDynamicGarden(a,0);cloudWindmill(a,0)}else if(config.art)drawArtLand();else if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else if(config.theme==='manhattan')drawManhattanLand();else drawScenicLand();
- const w=760,h=500,scale=Math.min(w/W,h/H),x=(w-W*scale)/2,y=(h-H*scale)/2;
+ const w=760,h=500,scale=isTownPilot()?Math.max(w/W,h/H):Math.min(w/W,h/H),x=(w-W*scale)/2,y=(h-H*scale)/2;
  c.fillStyle=config.palette[0];c.fillRect(0,0,w,h);
- // preserve the entire neighborhood, not a cropped image
+ // Downtown uses a fitted crop; other previews preserve the entire neighborhood.
  if(isCloudPilot()){c.save();c.translate(x,y);c.scale(scale,scale);cloudBackdrop(c);c.restore()}
  c.drawImage(land,x,y,W*scale,H*scale);
  c.save();c.translate(x,y);c.scale(scale,scale);
