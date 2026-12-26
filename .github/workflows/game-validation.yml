@@ -29,3 +29,27 @@ jobs:
                           assert Path(u.path).is_file(), f'Missing asset: {v}'
           Check().feed(Path('index.html').read_text())
           PY
+      - name: Install browser test tools
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: |
+          python3 -m http.server 8080 > /tmp/game-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+          const errors=[];
+          page.on('pageerror',e=>errors.push(e.message));
+          await page.goto('http://localhost:8080',{waitUntil:'load'});
+          await page.locator('.level-card').first().waitFor({timeout:30000});
+          const count=await page.locator('.level-card').count();
+          if(count<8) throw Error('Missing level cards: '+count);
+          await page.locator('#settingsBtn').click();
+          await page.locator('#saveGlobalSettings').click();
+          await page.locator('.level-card').filter({hasText:'Atlantis'}).click();
+          await page.waitForTimeout(1800);
+          if(errors.length) throw Error(errors.join('\n'));
+          await browser.close();
+          JS
