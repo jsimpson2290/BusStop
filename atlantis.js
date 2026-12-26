@@ -136,7 +136,7 @@ function atlSwayPlant(c,index,x,y,width,height,time,phase){
 // Habitat coordinates live on reef edges and sandy floor, not on navigation
 // nodes. Creatures and decorative animation never participate in collisions.
 const ATL_ANEMONES=[[386,475,75],[532,470,81],[760,192,68],[1067,710,72],[1224,680,66],[1560,690,83]];
-const ATL_SEAHORSES=[[212,376,63],[696,423,67],[1494,385,63],[1089,685,59]];
+const ATL_SEAHORSES=[[212,376,63],[650,390,67],[1494,385,63],[1089,685,59]];
 const ATL_CRABS=[[191,185,45,20],[580,487,52,30],[1093,505,50,25],[1150,723,44,22]];
 const ATL_OCTOPUSES=[[196,140,66],[704,430,74],[1516,154,60],[646,727,70]];
 const ATL_BUBBLE_SOURCES=[[206,117],[374,121],[700,414],[1531,116],[136,710],[649,696],[1120,505],[1518,681],[1020,759],[125,950]];
@@ -162,8 +162,7 @@ function drawAtlantisAtmosphere(c,t){
  }
  for(let i=0;i<ATL_OCTOPUSES.length;i++){
   const [x,y,size]=ATL_OCTOPUSES[i],p=t*.42+i*2.25,peek=(Math.sin(p)+1)/2;
-  c.save();c.beginPath();c.rect((x-size)*ATL_SCALE,(y-size)*ATL_SCALE,size*2*ATL_SCALE,(size+3)*ATL_SCALE);c.clip();
-  atlLife(c,2,x*ATL_SCALE,(y+18-48*peek)*ATL_SCALE,size*ATL_SCALE,size*ATL_SCALE,{rot:Math.sin(p)*.08,scaleY:1+.08*Math.sin(p*2),alpha:.92});c.restore();
+  atlLife(c,2,x*ATL_SCALE,(y+18-48*peek)*ATL_SCALE,size*ATL_SCALE,size*ATL_SCALE,{rot:Math.sin(p)*.08,scaleY:1+.08*Math.sin(p*2),alpha:.92});
  }
  // Graceful transient wildlife in the middle distance. Each has independent
  // timing, speed and route, so the ocean continues to breathe while parked.
