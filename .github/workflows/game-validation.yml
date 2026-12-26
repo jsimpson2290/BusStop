@@ -1,0 +1,31 @@
+name: Game validation
+on:
+  pull_request:
+  push:
+    branches: [release-reconciliation, main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          for file in *.js; do node --check "$file" || exit 1; done
+      - name: Verify local HTML assets
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          class Check(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for k,v in attrs:
+                      if k != 'src' or not v: continue
+                      u=urlsplit(v)
+                      if not u.scheme and not u.netloc and u.path:
+                          assert Path(u.path).is_file(), f'Missing asset: {v}'
+          Check().feed(Path('index.html').read_text())
+          PY
