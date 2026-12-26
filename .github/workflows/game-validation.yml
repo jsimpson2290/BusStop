@@ -1,0 +1,55 @@
+name: Game validation
+on:
+  pull_request:
+  push:
+    branches: [release-reconciliation, main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          for file in *.js; do node --check "$file" || exit 1; done
+      - name: Verify local HTML assets
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          class Check(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for k,v in attrs:
+                      if k != 'src' or not v: continue
+                      u=urlsplit(v)
+                      if not u.scheme and not u.netloc and u.path:
+                          assert Path(u.path).is_file(), f'Missing asset: {v}'
+          Check().feed(Path('index.html').read_text())
+          PY
+      - name: Install browser test tools
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: |
+          python3 -m http.server 8080 > /tmp/game-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+          const errors=[];
+          page.on('pageerror',e=>errors.push(e.message));
+          await page.goto('http://localhost:8080',{waitUntil:'load'});
+          await page.locator('.level-card').first().waitFor({timeout:30000});
+          const count=await page.locator('.level-card').count();
+          if(count<8) throw Error('Missing level cards: '+count);
+          await page.locator('#settingsBtn').click();
+          await page.locator('#saveGlobalSettings').click();
+          await page.locator('.level-card').filter({hasText:'Atlantis'}).click();
+          await page.waitForTimeout(1800);
+          if(errors.length) throw Error(errors.join('\n'));
+          await browser.close();
+          JS

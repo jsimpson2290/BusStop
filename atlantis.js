@@ -136,11 +136,36 @@ function atlSwayPlant(c,index,x,y,width,height,time,phase){
 // Habitat coordinates live on reef edges and sandy floor, not on navigation
 // nodes. Creatures and decorative animation never participate in collisions.
 const ATL_ANEMONES=[[386,475,75],[532,470,81],[760,192,68],[1067,710,72],[1224,680,66],[1560,690,83]];
-const ATL_SEAHORSES=[[212,376,63],[696,423,67],[1494,385,63],[1089,685,59]];
+const ATL_SEAHORSES=[[212,376,63],[650,390,67],[1494,385,63],[1089,685,59]];
 const ATL_CRABS=[[191,185,45,20],[580,487,52,30],[1093,505,50,25],[1150,723,44,22]];
 const ATL_OCTOPUSES=[[196,140,66],[704,430,74],[1516,154,60],[646,727,70]];
 const ATL_BUBBLE_SOURCES=[[206,117],[374,121],[700,414],[1531,116],[136,710],[649,696],[1120,505],[1518,681],[1020,759],[125,950]];
+// Gentle palette cycling along the existing navigable water channels.
+function atlCurrentDepth(c,t){
+ c.save();c.lineCap='round';c.lineJoin='round';
+ for(const [u,v] of edges){
+  const pts=edgePath(u,v);if(pts.length<2)continue;
+  c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))c.lineTo(p.x,p.y);
+  c.strokeStyle='rgba(9,77,103,.12)';c.lineWidth=52;c.stroke();
+  c.strokeStyle='rgba(157,250,238,.09)';c.lineWidth=36;c.stroke();
+  for(let j=1;j<pts.length;j++){
+   const p=pts[j-1],q=pts[j],phase=(p.x*.025+p.y*.017-t*2.1);
+   c.strokeStyle='rgba(177,255,240,'+(.035+.065*(.5+.5*Math.sin(phase)))+')';
+   c.lineWidth=24;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();
+  }
+ }
+ c.restore();
+}
+// Screen-space water depth: distant haze and soft edge falloff, without moving roads.
+function atlDepthFinish(c){
+ const v=cameraOffset(),w=vw/zoom,h=vh/zoom;
+ if(!(w>0&&h>0))return;
+ c.save();const g=c.createRadialGradient(v.left+w*.5,v.top+h*.42,Math.min(w,h)*.23,v.left+w*.5,v.top+h*.5,Math.hypot(w,h)*.56);
+ g.addColorStop(0,'rgba(108,238,231,0)');g.addColorStop(.65,'rgba(12,85,125,.06)');g.addColorStop(1,'rgba(8,48,91,.27)');
+ c.fillStyle=g;c.fillRect(v.left,v.top,w,h);c.restore();
+}
 function drawAtlantisAtmosphere(c,t){
+ atlCurrentDepth(c,atlantisReducedMotion?.matches?0:t);
  if(atlantisReducedMotion?.matches)return;
  const view=cameraOffset();atlFrameBounds={left:view.left,right:view.left+vw/zoom,top:view.top,bottom:view.top+vh/zoom};
  // Swaying fronds and anemones anchored to the actual reef artwork.
@@ -162,8 +187,7 @@ function drawAtlantisAtmosphere(c,t){
  }
  for(let i=0;i<ATL_OCTOPUSES.length;i++){
   const [x,y,size]=ATL_OCTOPUSES[i],p=t*.42+i*2.25,peek=(Math.sin(p)+1)/2;
-  c.save();c.beginPath();c.rect((x-size)*ATL_SCALE,(y-size)*ATL_SCALE,size*2*ATL_SCALE,(size+3)*ATL_SCALE);c.clip();
-  atlLife(c,2,x*ATL_SCALE,(y+18-48*peek)*ATL_SCALE,size*ATL_SCALE,size*ATL_SCALE,{rot:Math.sin(p)*.08,scaleY:1+.08*Math.sin(p*2),alpha:.92});c.restore();
+  atlLife(c,2,x*ATL_SCALE,(y+18-48*peek)*ATL_SCALE,size*ATL_SCALE,size*ATL_SCALE,{rot:Math.sin(p)*.08,scaleY:1+.08*Math.sin(p*2),alpha:.92});
  }
  // Graceful transient wildlife in the middle distance. Each has independent
  // timing, speed and route, so the ocean continues to breathe while parked.
@@ -250,6 +274,7 @@ function drawAtlantisTurtle(c,p,t,dir=state.dir,got=state.got){
  if(moving){for(let i=0;i<3;i++){const back=[-Math.cos(heading),-Math.sin(heading)];const f=((t*1.4+i/3)%1),bx=x+back[0]*(45+f*42)+Math.sin(i*3+t)*5,by=y+back[1]*(45+f*42);c.save();c.globalAlpha=(1-f)*.4;ellipse(c,bx,by,3+f*4,3+f*4,null,'#caffff',1.3);c.restore()}}
 }
 function drawAtlantisWorld(c,p,t){
+ atlDepthFinish(c);
  if(!freeDrive){
   const dest=nodes[school];atlMarker(c,dest,'#e8be5a',t,state.target===school);text(c,'♛',dest.x,dest.y,17,'#684a30');
   for(let i=0;i<stops.length;i++){

@@ -301,7 +301,7 @@ function drawStandardBlenderBus(c,p,t,opts){
  const ok=farmBlenderBus(c,spriteIndex,134,121,{moving,t,heading,boarding:performance.now()/1000<standardDoorUntil,riders:[...state.got].slice(-5)});
  c.restore();return ok;
 }
-function bus(c,p,t){if((config.art||config.theme==='manhattan')&&manhattanBus(c,p,state.dir))return;let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
+function bus(c,p,t){if(drawStandardBlenderBus(c,p,t,{color:'yellow',motion:!farmReduced?.matches}))return;if((config.art||config.theme==='manhattan')&&manhattanBus(c,p,state.dir))return;let angle=p.angle??{E:0,S:Math.PI/2,W:Math.PI,N:-Math.PI/2}[state.dir];c.save();c.translate(p.x,p.y);c.rotate(angle);
  rr(c,-35,-14+5,74,35,9,'#514b36a0',null);for(let x of [-21,23]){rr(c,x-6,-21,13,8,3,'#434740','#292e2b',1);rr(c,x-6,13,13,8,3,'#434740','#292e2b',1)}
  rr(c,-37,-17,74,34,7,'#df9e2c','#76582f',2.4);rr(c,-34,-13,68,26,5,'#f6ca4b','#b77e2e',2);rr(c,24,-12,9,24,3,'#5d9da9','#547077',1.5);rr(c,-31,-12,7,24,2,'#c7d8cc','#7f8f78',1);for(let i=0;i<5;i++){rr(c,-19+i*8,-16,6,6,1.3,'#76a6ad','#617c79',1);rr(c,-19+i*8,10,6,6,1.3,'#76a6ad','#617c79',1)}line(c,[[-33,-8],[22,-8]],'#ac782f',1.8);line(c,[[-33,8],[22,8]],'#ac782f',1.8);c.save();if(state.dir==='W'||state.dir==='N')c.rotate(Math.PI);text(c,'SCHOOL BUS',0,0,8,'#695126');c.restore();ellipse(c,34,-12,3,3,'#fff2bb');ellipse(c,34,12,3,3,'#fff2bb');ellipse(c,-35,-11,3,3,'#c76552');ellipse(c,-35,11,3,3,'#c76552');c.restore()}
 function routePoints(){
@@ -647,9 +647,9 @@ function drawActualPreview(c,n){
  if(isZoo()){drawZooPreview(c);return}
  if(isAtlantis()){drawAtlantisLand();drawAtlantisPreview(c);return}
  if(isFarmPilot())drawFarmLand();else if(isWoodPilot())drawWoodLand();else if(isFestPilot())drawFestLand();else if(isWinterPilot())drawWinterLand();else if(isSuburbPilot())drawSuburbLand();else if(isTownPilot())drawTownLand();else if(isCloudPilot()){drawCloudLand();cloudDrawDynamicGarden(a,0);cloudWindmill(a,0)}else if(config.art)drawArtLand();else if(n===0)drawLand();else if(config.theme==='holiday')drawHolidayLand();else if(config.theme==='manhattan')drawManhattanLand();else drawScenicLand();
- const w=760,h=500,scale=Math.min(w/W,h/H),x=(w-W*scale)/2,y=(h-H*scale)/2;
+ const w=760,h=500,scale=isTownPilot()?Math.max(w/W,h/H):Math.min(w/W,h/H),x=(w-W*scale)/2,y=(h-H*scale)/2;
  c.fillStyle=config.palette[0];c.fillRect(0,0,w,h);
- // preserve the entire neighborhood, not a cropped image
+ // Downtown uses a fitted crop; other previews preserve the entire neighborhood.
  if(isCloudPilot()){c.save();c.translate(x,y);c.scale(scale,scale);cloudBackdrop(c);c.restore()}
  c.drawImage(land,x,y,W*scale,H*scale);
  c.save();c.translate(x,y);c.scale(scale,scale);
@@ -691,6 +691,20 @@ const worldSettings=document.getElementById('worldSettings');
 const worldPanels={farm:'farmPilotSettings',city:'cityPilotSettings',wood:'woodPilotSettings',fest:'festPilotSettings',winter:'winterPilotSettings',suburb:'suburbPilotSettings',town:'townPilotSettings',cloud:'cloudPilotSettings'};
 function showWorldSettings(value){for(const [key,id] of Object.entries(worldPanels))document.getElementById(id).hidden=key!==value;worldSettings.value=value;}
 worldSettings.addEventListener('change',()=>showWorldSettings(worldSettings.value));
+const sharedSettingsKeys=['Time','Music','Ambient','Effects','Motion'];
+const sharedSettingsWorlds=Object.keys(worldPanels);
+function syncSharedSettings(){
+ const source=worldSettings.value;
+ for(const key of sharedSettingsKeys){
+  const from=document.getElementById(source+key);if(!from)continue;
+  for(const world of sharedSettingsWorlds){
+   const to=document.getElementById(world+key);if(!to||to===from)continue;
+   if(to.type==='checkbox')to.checked=from.checked;else to.value=from.value;
+   to.dispatchEvent(new Event('input'));
+  }
+ }
+}
+document.getElementById('saveGlobalSettings').onclick=()=>{syncSharedSettings();toggleSettings(false);settingsBtn.focus()};
 function toggleSettings(open){homeSettings.hidden=!open;settingsBtn.setAttribute('aria-expanded',String(open));if(open)showWorldSettings(({farm:'farm',manhattan:'city',forest:'wood',holiday:'fest',winter:'winter',suburb:'suburb',city:'town',cloud:'cloud'})[config.theme]||worldSettings.value);}
 settingsBtn.onclick=()=>toggleSettings(homeSettings.hidden);
 document.getElementById('closeSettings').onclick=()=>{toggleSettings(false);settingsBtn.focus()};
