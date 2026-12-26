@@ -136,25 +136,44 @@ function atlSwayPlant(c,index,x,y,width,height,time,phase){
 // Habitat coordinates live on reef edges and sandy floor, not on navigation
 // nodes. Creatures and decorative animation never participate in collisions.
 const ATL_ANEMONES=[[386,475,75],[532,470,81],[760,192,68],[1067,710,72],[1224,680,66],[1560,690,83]];
-const ATL_SEAHORSES=[[212,376,63],[650,390,67],[1494,385,63],[1089,685,59]];
+const ATL_SEAHORSES=[[212,376,63],[606,390,67],[1494,385,63],[1089,685,59]];
 const ATL_CRABS=[[191,185,45,20],[580,487,52,30],[1093,505,50,25],[1150,723,44,22]];
 const ATL_OCTOPUSES=[[196,140,66],[704,430,74],[1516,154,60],[646,727,70]];
 const ATL_BUBBLE_SOURCES=[[206,117],[374,121],[700,414],[1531,116],[136,710],[649,696],[1120,505],[1518,681],[1020,759],[125,950]];
 // Gentle palette cycling along the existing navigable water channels.
+let atlChannels;
 function atlCurrentDepth(c,t){
- c.save();c.lineCap='round';c.lineJoin='round';
- for(const [u,v] of edges){
-  const pts=edgePath(u,v);if(pts.length<2)continue;
-  c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))c.lineTo(p.x,p.y);
-  c.strokeStyle='rgba(9,77,103,.12)';c.lineWidth=52;c.stroke();
-  c.strokeStyle='rgba(157,250,238,.09)';c.lineWidth=36;c.stroke();
-  for(let j=1;j<pts.length;j++){
-   const p=pts[j-1],q=pts[j],phase=(p.x*.025+p.y*.017-t*2.1);
-   c.strokeStyle='rgba(177,255,240,'+(.035+.065*(.5+.5*Math.sin(phase)))+')';
-   c.lineWidth=24;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();
+ if(!atlChannels){
+  const path=new Path2D(),samples=[];
+  for(const [u,v] of edges){
+   const pts=edgePath(u,v);
+   if(pts.length<2)continue;
+   path.moveTo(pts[0].x,pts[0].y);
+   for(const p of pts){path.lineTo(p.x,p.y);samples.push(p)}
   }
+  // Reserve the whole moving silhouette plus a margin around each channel.
+  const reef=[];
+  for(const [px,py] of [[100,330],[467,410],[1133,440],[850,714],[780,175],[1010,420],[1225,480],[1570,340],[108,810],[395,920],[790,678],[1110,929],[1530,899]]){
+   const x=px*ATL_SCALE,y=py*ATL_SCALE;
+   if(samples.every(p=>Math.hypot(x-p.x,Math.max(0,Math.abs(y-98-p.y)-98))>158))reef.push({x,y});
+  }
+  atlChannels={path,reef};
  }
+ c.save();c.lineCap='round';c.lineJoin='round';
+ const stroke=(width,color,dash=[],speed=0)=>{
+  c.lineWidth=width;c.strokeStyle=color;c.setLineDash(dash);c.lineDashOffset=-t*speed;c.stroke(atlChannels.path);
+ };
+ stroke(54,'rgba(6,64,99,.15)');
+ stroke(41,'rgba(82,225,226,.19)');
+ stroke(24,'rgba(167,255,237,.16)',[74,108],36);
+ stroke(5,'rgba(224,255,246,.34)',[19,72],36);
  c.restore();
+}
+function atlShadow(c,x,y,w,h){
+ c.save();c.translate(x,y);c.scale(w,h);
+ const shade=c.createRadialGradient(0,0,0,0,0,1);
+ shade.addColorStop(0,'rgba(3,44,76,.42)');shade.addColorStop(1,'rgba(3,44,76,0)');
+ c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
 }
 // Screen-space water depth: distant haze and soft edge falloff, without moving roads.
 function atlDepthFinish(c){
@@ -165,9 +184,22 @@ function atlDepthFinish(c){
  c.fillStyle=g;c.fillRect(v.left,v.top,w,h);c.restore();
 }
 function drawAtlantisAtmosphere(c,t){
- atlCurrentDepth(c,atlantisReducedMotion?.matches?0:t);
- if(atlantisReducedMotion?.matches)return;
- const view=cameraOffset();atlFrameBounds={left:view.left,right:view.left+vw/zoom,top:view.top,bottom:view.top+vh/zoom};
+ const still=atlantisReducedMotion?.matches;
+ if(still)t=0;
+ const view=cameraOffset();
+ const dx=still?0:view.left+vw/zoom/2-W/2,dy=still?0:view.top+vh/zoom/2-H/2;
+ atlCurrentDepth(c,t);
+ atlFrameBounds={left:view.left,right:view.left+vw/zoom,top:view.top,bottom:view.top+vh/zoom};
+ // Distant silhouettes drift more slowly than the reef.
+ c.save();c.translate(dx*.24,dy*.24);
+ cross(4,11,58,28,.25,420,false,.23,20);
+ cross(7,11,74,18,.69,325,true,.15,26);
+ c.restore();
+ const haze=c.createLinearGradient(0,0,0,H);
+ haze.addColorStop(0,'rgba(157,255,247,.17)');
+ haze.addColorStop(.42,'rgba(48,167,195,.03)');
+ haze.addColorStop(1,'rgba(5,51,112,.23)');
+ c.fillStyle=haze;c.fillRect(0,0,W,H);
  // Swaying fronds and anemones anchored to the actual reef artwork.
  for(let i=0;i<ATL_KELP.length;i++){
   const [x,y,size]=ATL_KELP[i];atlSwayPlant(c,8,x*ATL_SCALE,y*ATL_SCALE,size*ATL_SCALE,size*ATL_SCALE,t,i*1.67);
@@ -197,9 +229,7 @@ function drawAtlantisAtmosphere(c,t){
   const fade=Math.min(1,u*10,(1-u)*10),swim=Math.sin(t*(index===0?2.5:3.3)+i);
   atlLife(c,index,x,y,size,size*.78,{flip,rot:Math.sin(t*.71+i)*.045,scaleY:1+swim*(index===0?.13:.045),alpha:alpha*fade});
  }
- // A distant shadow travels very slowly, with a much lower contrast than
- // the playable turtle. The manta flaps its broad fins and glides.
- cross(4,11,58,28,.25,420,false,.19,20);
+
  cross(1,0,34,16,.36,175,true,.76,38);
  cross(2,7,26,28,.72,145,false,.58,30);
  cross(3,5,22,12,.18,150,false,.78,22);
@@ -208,16 +238,16 @@ function drawAtlantisAtmosphere(c,t){
  // vertical water column. Their tentacle sway is visibly asynchronous.
  for(let i=0;i<5;i++){
   const period=24+i*2.8,phase=(t+i*7.3+4)%period,u=phase/period;
-  const x=W*(.11+i*.191)+Math.sin(t*.44+i*2)*32,y=H+90-u*(H+180),size=74+(i%3)*17,pulse=Math.sin(t*2.7+i*1.5);
+  const x=-dx*.075+W*(.11+i*.191)+Math.sin(t*.44+i*2)*32,y=-dy*.075+H+90-u*(H+180),size=74+(i%3)*17,pulse=Math.sin(t*2.7+i*1.5);
   atlLife(c,i%2?10:1,x,y,size,size*1.32,{alpha:.62*Math.min(1,u*9,(1-u)*8),rot:Math.sin(t*.9+i)*.13,scaleX:1+.11*pulse,scaleY:1-.10*pulse});
  }
  // Light beams drift over reefs and the moving water. Color is intentionally
  // kept faint so the current indicators retain their contrast.
  c.save();c.globalCompositeOperation='screen';
- for(let i=0;i<4;i++){
-  const x=(i+.30)*W/4+Math.sin(t*.19+i)*68,alpha=.026+.015*Math.sin(t*.47+i);
-  const grad=c.createLinearGradient(x,0,x+160,H*.85);grad.addColorStop(0,`rgba(195,255,246,${alpha*2})`);grad.addColorStop(1,'rgba(195,255,246,0)');
-  poly(c,[[x-60,0],[x+14,0],[x+380,H*.90],[x+250,H*.90]],grad,null);
+ for(let i=0;i<8;i++){
+  const x=dx*.18+(i-.55)*W/8+Math.sin(t*.19+i)*68,alpha=.068+.024*Math.sin(t*.47+i);
+  const grad=c.createLinearGradient(x,0,x+160,H*1.18);grad.addColorStop(0,`rgba(195,255,246,${alpha*2})`);grad.addColorStop(1,'rgba(195,255,246,0)');
+  poly(c,[[x-60,0],[x+14,0],[x+380,H*1.18],[x+250,H*1.18]],grad,null);
  }
  // Slowly shifting dappled light on the sea floor (not a flashing effect).
  for(let i=0;i<23;i++){
@@ -237,11 +267,19 @@ function drawAtlantisAtmosphere(c,t){
  }
  for(let i=0;i<34;i++){
   const u=((t*(16+i%6*3)+i*137.27)%(H+130))/(H+130),x=(i*173.9+90)%W+Math.sin(t*.7+i*2)*13,y=H+45-u*(H+130),r=4+i%6;
-  bubble(x,y,r,(.25+.22*Math.sin(i*1.3)**2)*Math.min(1,u*10,(1-u)*8));
+  bubble(x-dx*.13,y-dy*.13,r*1.35,(.25+.22*Math.sin(i*1.3)**2)*Math.min(1,u*10,(1-u)*8));
  }
  for(let i=0;i<76;i++){
   const x=((i*73.87+t*(2+i%3*.8))%W),y=(i*91.67+Math.sin(t*.38+i)*19)%H;
   ellipse(c,x,y,1+i%3*.5,1+i%3*.5,'rgba(203,255,237,'+(.16+.12*Math.sin(t*.6+i)**2)+')',null);
+ }
+ // Near reef moves faster than the map. Limit travel to preserve clearance.
+ for(const [i,{x,y}] of atlChannels.reef.entries()){
+  if(!atlVisible(x,y,250))continue;
+  const fx=x-32*Math.tanh((dx+W/2-x)/260),fy=y-17*Math.tanh((dy+H/2-y)/200);
+  atlShadow(c,fx+6,fy,81,22);
+  atlSwayPlant(c,8,fx,fy,112,177+i%3*9,t*.8,i*2);
+  atlSwayPlant(c,9,fx+(i%2?40:-40),fy+5,78,71,t,i);
  }
  // The earlier individual migrating fish remain in the lively world too.
  for(let i=0;i<4;i++){
@@ -259,7 +297,7 @@ function atlMarker(c,p,color,t,active=false){
 function drawAtlantisTurtle(c,p,t,dir=state.dir,got=state.got){
  const moving=state?.from!=null, bob=Math.sin(t*(moving?5:2.2))*2.6;
  const heading=p.angle??state.atlHeading??{E:0,W:Math.PI,N:-Math.PI/2,S:Math.PI/2}[dir];if(p.angle!=null)state.atlHeading=p.angle;const vertical=Math.abs(Math.sin(heading))>.53,flip=Math.cos(heading)<0;const angle=vertical?heading+Math.PI/2:Math.asin(Math.sin(heading))*(flip?-1:1);
- ellipse(c,p.x,p.y+10,53,21,'#195c7152',null);
+ atlShadow(c,p.x+9,p.y+39-bob,80,32);
  const size=vertical?152:161, x=p.x,y=p.y+bob;
  if(!atlSprite(c,vertical?1:0,x,y,size,size*.82,flip,'center',angle)){
   ellipse(c,x,y,48,31,'#7fa74d','#326d4b',3);ellipse(c,x+45,y-4,20,19,'#a6c875','#3d805a',2);ellipse(c,x+51,y-8,2.7,3,'#284c40');
@@ -274,6 +312,7 @@ function drawAtlantisTurtle(c,p,t,dir=state.dir,got=state.got){
  if(moving){for(let i=0;i<3;i++){const back=[-Math.cos(heading),-Math.sin(heading)];const f=((t*1.4+i/3)%1),bx=x+back[0]*(45+f*42)+Math.sin(i*3+t)*5,by=y+back[1]*(45+f*42);c.save();c.globalAlpha=(1-f)*.4;ellipse(c,bx,by,3+f*4,3+f*4,null,'#caffff',1.3);c.restore()}}
 }
 function drawAtlantisWorld(c,p,t){
+ if(atlantisReducedMotion?.matches)t=0;
  atlDepthFinish(c);
  if(!freeDrive){
   const dest=nodes[school];atlMarker(c,dest,'#e8be5a',t,state.target===school);text(c,'♛',dest.x,dest.y,17,'#684a30');
